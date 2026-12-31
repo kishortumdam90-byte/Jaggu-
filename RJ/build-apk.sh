@@ -9,7 +9,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 echo "1. Building production web bundle (Ultra-HD Assets)..."
 cd "$ROOT_DIR"
-npm install --no-audit --no-fund
+npm install --legacy-peer-deps --no-audit --no-fund
 if [ ! -f "$ROOT_DIR/public/hd-world-assets/manifest.json" ]; then
   node "$ROOT_DIR/scripts/generate-hd-world-assets.mjs"
 fi
@@ -17,7 +17,7 @@ npm run build
 echo "   -> Web bundle size (dist/): $(du -sh "$ROOT_DIR/dist" | cut -f1)"
 
 echo "2. Installing Capacitor 7 Android tools..."
-npm install --no-save --no-audit --no-fund @capacitor/core@^7.4.0 @capacitor/cli@^7.4.0 @capacitor/android@^7.4.0
+npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@^7.4.0 @capacitor/cli@^7.4.0 @capacitor/android@^7.4.0
 
 echo "3. Copying Capacitor config & generating Android project..."
 cp "$SCRIPT_DIR/capacitor.config.json" "$ROOT_DIR/capacitor.config.json"
