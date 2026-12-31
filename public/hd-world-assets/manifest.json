@@ -1,0 +1,127 @@
+{
+  "version": "5.0.0",
+  "generatedAt": "2026-12-29T09:04:33.590Z",
+  "totalBytes": 49704768,
+  "totalMb": 47.4,
+  "assets": [
+    {
+      "key": "grass_albedo_2k.png",
+      "path": "/hd-world-assets/textures/grass_albedo_2k.png",
+      "kind": "texture",
+      "byteLength": 3505330,
+      "sha256": "16d4fd6c4d217635e36812c00e8745a7e4f5c6203b88d6039b33bd6495f22eb3"
+    },
+    {
+      "key": "grass_normal_2k.png",
+      "path": "/hd-world-assets/textures/grass_normal_2k.png",
+      "kind": "texture",
+      "byteLength": 3654488,
+      "sha256": "7c720c24890fe1c9ea94c29a6d40d14828b5199f55e90881a072662ddfe05d72"
+    },
+    {
+      "key": "asphalt_albedo_2k.png",
+      "path": "/hd-world-assets/textures/asphalt_albedo_2k.png",
+      "kind": "texture",
+      "byteLength": 2647659,
+      "sha256": "5282dc0831af0aca456d21d972d4f575ac602c4828504b866d21cc578d5a397f"
+    },
+    {
+      "key": "asphalt_roughness_2k.png",
+      "path": "/hd-world-assets/textures/asphalt_roughness_2k.png",
+      "kind": "texture",
+      "byteLength": 2553147,
+      "sha256": "21676d35ddb31ae670b0610760d44b7f27c329cfc539f0bf6816f5aab749672a"
+    },
+    {
+      "key": "marble_vein_2k.png",
+      "path": "/hd-world-assets/textures/marble_vein_2k.png",
+      "kind": "texture",
+      "byteLength": 3065515,
+      "sha256": "4f69e4b7e30a3688dcba85e28d508bce1b7723e47d9217016c83a72f201182ae"
+    },
+    {
+      "key": "timber_wood_2k.png",
+      "path": "/hd-world-assets/textures/timber_wood_2k.png",
+      "kind": "texture",
+      "byteLength": 3295424,
+      "sha256": "b28024cb79366af398055416978fdff341b15e00d3078a72fe6df5fff3118720"
+    },
+    {
+      "key": "skyscraper_glass_2k.png",
+      "path": "/hd-world-assets/textures/skyscraper_glass_2k.png",
+      "kind": "texture",
+      "byteLength": 2888423,
+      "sha256": "4ffc96f364fb2421e9abd15e2b58fcc9bf55e5b85f1093ac1ca9bebc9ce77478"
+    },
+    {
+      "key": "stone_plaza_2k.png",
+      "path": "/hd-world-assets/textures/stone_plaza_2k.png",
+      "kind": "texture",
+      "byteLength": 2369442,
+      "sha256": "c9b37de626f8c925c4de8f1cf63f966a7e564002728601ed10dab3f2d09d5099"
+    },
+    {
+      "key": "sand_beach_2k.png",
+      "path": "/hd-world-assets/textures/sand_beach_2k.png",
+      "kind": "texture",
+      "byteLength": 2273999,
+      "sha256": "b6b5e310517d743ba3cbb40eb0fa7c22c8d31ac4ff231ba48b713387fedad9a6"
+    },
+    {
+      "key": "rock_cliff_2k.png",
+      "path": "/hd-world-assets/textures/rock_cliff_2k.png",
+      "kind": "texture",
+      "byteLength": 2430798,
+      "sha256": "01d5f6b4024b72ab25c07e17a37195463144573b89fda6124d0e0dbdcb0e6163"
+    },
+    {
+      "key": "brick_facade_2k.png",
+      "path": "/hd-world-assets/textures/brick_facade_2k.png",
+      "kind": "texture",
+      "byteLength": 2343251,
+      "sha256": "0c011e785d2d41dff0da1dd993c5dbb8a56c9c4a222b4f3822cbe7238e472c2c"
+    },
+    {
+      "key": "city_sky_env_4k.png",
+      "path": "/hd-world-assets/textures/city_sky_env_4k.png",
+      "kind": "texture",
+      "byteLength": 3859472,
+      "sha256": "fa77588b3443e7a4c529a92dc55a678ee26be378fdee2edfb07868362d7115c1"
+    },
+    {
+      "key": "meadow_birds_ambience.wav",
+      "path": "/hd-world-assets/audio/meadow_birds_ambience.wav",
+      "kind": "audio",
+      "byteLength": 2822444,
+      "sha256": "6ee050913e4d6d65ce30274052496309f83be1a12574ffdbca6d7d272f7e95bd"
+    },
+    {
+      "key": "rain_thunder_ambience.wav",
+      "path": "/hd-world-assets/audio/rain_thunder_ambience.wav",
+      "kind": "audio",
+      "byteLength": 2822444,
+      "sha256": "2c31dc603546ac8a3dd7cb3eba56b35bacfa26026f5f12fcd3798b7a8e3ae5c6"
+    },
+    {
+      "key": "city_life_ambience.wav",
+      "path": "/hd-world-assets/audio/city_life_ambience.wav",
+      "kind": "audio",
+      "byteLength": 2822444,
+      "sha256": "1848139d190e31c1016718c4364c0ca202ae57b5f9a255c83d4ac36a7c8a49bb"
+    },
+    {
+      "key": "villa_cozy_lofi.wav",
+      "path": "/hd-world-assets/audio/villa_cozy_lofi.wav",
+      "kind": "audio",
+      "byteLength": 3528044,
+      "sha256": "b9d9d1ad6beebda2e39ffef3960431b7b1f1294ddc6a25a57b31d26351d056fb"
+    },
+    {
+      "key": "ocean_waterfall_ambience.wav",
+      "path": "/hd-world-assets/audio/ocean_waterfall_ambience.wav",
+      "kind": "audio",
+      "byteLength": 2822444,
+      "sha256": "d5fd0ff9f9cf0b3a33dbc66f30001b72b1ef5a8bd822b941ce0c28c97655b445"
+    }
+  ]
+}

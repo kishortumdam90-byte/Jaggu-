@@ -1,0 +1,87 @@
+name: Build Motka & Motki Android APK
+
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK Licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Build Web Bundle & Android APK
+        run: |
+          chmod +x ./RJ/build-apk.sh
+          ./RJ/build-apk.sh
+          ls -lh RJ/MotkaMotki.apk
+
+      - name: Upload MotkaMotki.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotkaMotki-APK
+          path: RJ/MotkaMotki.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        id: release_apk
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh --version
+          TAG="debug-apk-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          TMP_DIR="$(mktemp -d)"
+          SAFE_REPO="$(basename "$GITHUB_REPOSITORY" | tr -c 'A-Za-z0-9._-' '-')"
+          ASSET_PATH="$TMP_DIR/${SAFE_REPO}-debug-build-${GITHUB_RUN_NUMBER}.apk"
+          cp RJ/MotkaMotki.apk "$ASSET_PATH"
+          test -s "$ASSET_PATH"
+          gh release create "$TAG" "$ASSET_PATH" \
+            --target "$GITHUB_SHA" \
+            --title "Motka Motki APK Build #${GITHUB_RUN_NUMBER}" \
+            --notes "Automatically built debug APK from commit ${GITHUB_SHA} (Run #${GITHUB_RUN_NUMBER}, attempt ${GITHUB_RUN_ATTEMPT}). Download the .apk file directly from Assets below." \
+            --latest
+
+      - name: Report APK Download Result
+        if: always()
+        run: |
+          {
+            echo "## Motka & Motki Android APK Build"
+            if [ -f "RJ/MotkaMotki.apk" ]; then
+              APK_SZ="$(du -h RJ/MotkaMotki.apk | cut -f1)"
+              echo "- **APK Built:** Yes (${APK_SZ})"
+              echo "- **Actions Artifact:** MotkaMotki-APK (scroll to Artifacts at the bottom of this workflow run)"
+            else
+              echo "- **APK Built:** Failed — inspect the Build Web Bundle & Android APK log above."
+            fi
+            if [ "${{ steps.release_apk.outcome }}" = "success" ]; then
+              echo "- **GitHub Release:** Published under Releases -> Latest (debug-apk-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT})"
+            else
+              echo "- **GitHub Release:** Skipped/Restricted (use the MotkaMotki-APK artifact on this run, or enable Read and write permissions under Repo Settings -> Actions -> General -> Workflow permissions)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

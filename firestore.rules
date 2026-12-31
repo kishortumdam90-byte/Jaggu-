@@ -1,0 +1,458 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortSlug(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen && val.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPlayerTagFormat(tag) {
+      return tag is string && tag.size() >= 5 && tag.size() <= 16 && tag.matches('^MM-[A-Z0-9]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidBoundedList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map || arr[0] is string);
+    }
+
+    function isValidStringList(arr, minLen, maxLen) {
+      return arr is list && arr.size() >= minLen && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'favoriteRole', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'favoriteRole', 'playerTag', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isBoundedString(data.displayName, 1, 64)
+        && (!('photoUrl' in data) || isBoundedString(data.photoUrl, 0, 512))
+        && (!('playerTag' in data) || isValidPlayerTagFormat(data.playerTag))
+        && data.favoriteRole in ['motka', 'motki', 'observer']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'cloudSyncEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'cloudSyncEnabled', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isBoundedString(data.email, 3, 160)
+        && data.cloudSyncEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorldSaveSnapshot(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'version', 'bondScore', 'playerPoints', 'photosTaken',
+          'moodMotka', 'moodMotki', 'activeZone', 'activeActivity',
+          'homeCustom', 'memoryPrivacy', 'visitedZones', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'version', 'bondScore', 'playerPoints', 'photosTaken',
+          'moodMotka', 'moodMotki', 'activeZone', 'activeActivity',
+          'homeCustom', 'evolutionMotka', 'evolutionMotki', 'memoryPrivacy',
+          'memoriesMotka', 'memoriesMotki', 'sharedMemories', 'npcMemoryNotes',
+          'missions', 'achievements', 'visitedZones',
+          'playerProfile', 'aiBrains', 'worldDayCount', 'awayTimeline',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.version is int && data.version >= 1 && data.version <= 20
+        && data.bondScore is int && data.bondScore >= 0 && data.bondScore <= 100
+        && data.playerPoints is int && data.playerPoints >= 0 && data.playerPoints <= 10000000
+        && data.photosTaken is int && data.photosTaken >= 0 && data.photosTaken <= 100000
+        && isBoundedString(data.moodMotka, 1, 32)
+        && isBoundedString(data.moodMotki, 1, 32)
+        && isValidShortSlug(data.activeZone, 48)
+        && isValidShortSlug(data.activeActivity, 48)
+        && data.homeCustom is map
+        && data.memoryPrivacy is map
+        && (!('evolutionMotka' in data) || data.evolutionMotka is map)
+        && (!('evolutionMotki' in data) || data.evolutionMotki is map)
+        && (!('npcMemoryNotes' in data) || data.npcMemoryNotes is map)
+        && (!('playerProfile' in data) || data.playerProfile is map)
+        && (!('aiBrains' in data) || data.aiBrains is map)
+        && (!('worldDayCount' in data) || (data.worldDayCount is int && data.worldDayCount >= 1 && data.worldDayCount <= 99999))
+        && (!('awayTimeline' in data) || isValidBoundedList(data.awayTimeline, 12))
+        && (!('memoriesMotka' in data) || isValidBoundedList(data.memoriesMotka, 40))
+        && (!('memoriesMotki' in data) || isValidBoundedList(data.memoriesMotki, 40))
+        && (!('sharedMemories' in data) || isValidBoundedList(data.sharedMemories, 30))
+        && (!('missions' in data) || isValidBoundedList(data.missions, 25))
+        && (!('achievements' in data) || isValidBoundedList(data.achievements, 25))
+        && isValidBoundedList(data.visitedZones, 45)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomInvite(data, inviteId) {
+      return data.keys().hasAll([
+          'inviteId', 'roomCode', 'hostUid', 'hostName',
+          'targetRole', 'activeZone', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'inviteId', 'roomCode', 'hostUid', 'hostName',
+          'targetRole', 'activeZone', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.inviteId)
+        && data.inviteId == inviteId
+        && data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 && data.roomCode.matches('^[A-Z0-9]+$')
+        && isValidId(data.hostUid)
+        && isBoundedString(data.hostName, 1, 48)
+        && data.targetRole in ['motka', 'motki', 'observer']
+        && isValidShortSlug(data.activeZone, 48)
+        && data.status in ['active', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerTagCard(data, tagId) {
+      return data.keys().hasAll(['uid', 'playerTag', 'displayName', 'bio', 'avatar', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'playerTag', 'displayName', 'bio', 'avatar', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidPlayerTagFormat(tagId)
+        && data.playerTag == tagId
+        && isBoundedString(data.displayName, 1, 48)
+        && isBoundedString(data.bio, 0, 160)
+        && data.avatar is map
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data, pairId) {
+      return data.keys().hasAll([
+          'pairId', 'uidA', 'uidB', 'nameA', 'nameB',
+          'tagA', 'tagB', 'status', 'requestedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'pairId', 'uidA', 'uidB', 'nameA', 'nameB',
+          'tagA', 'tagB', 'status', 'requestedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.pairId)
+        && data.pairId == pairId
+        && isValidId(data.uidA)
+        && isValidId(data.uidB)
+        && data.uidA < data.uidB
+        && data.pairId == data.uidA + '_' + data.uidB
+        && isBoundedString(data.nameA, 1, 48)
+        && isBoundedString(data.nameB, 1, 48)
+        && isBoundedString(data.tagA, 1, 16)
+        && isBoundedString(data.tagB, 1, 16)
+        && data.status in ['pending', 'accepted']
+        && isValidId(data.requestedBy)
+        && (data.requestedBy == data.uidA || data.requestedBy == data.uidB)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateChatMessage(data, pairId, msgId) {
+      return data.keys().hasAll(['id', 'pairId', 'senderUid', 'senderName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'pairId', 'senderUid', 'senderName', 'senderTag', 'text', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == msgId
+        && isValidId(data.pairId)
+        && data.pairId == pairId
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && isBoundedString(data.senderName, 1, 48)
+        && (!('senderTag' in data) || isBoundedString(data.senderTag, 1, 16))
+        && isBoundedString(data.text, 1, 400)
+        && data.createdAt is timestamp;
+    }
+
+    function isAcceptedFriendPair(pairId) {
+      let fr = get(/databases/$(database)/documents/friendships/$(pairId));
+      return fr != null
+        && fr.data.status == 'accepted'
+        && (fr.data.uidA == request.auth.uid || fr.data.uidB == request.auth.uid);
+    }
+
+    function isValidSquadGroup(data, groupId) {
+      return data.keys().hasAll(['groupId', 'name', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['groupId', 'name', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.groupId)
+        && data.groupId == groupId
+        && isBoundedString(data.name, 1, 48)
+        && isValidId(data.ownerUid)
+        && isValidStringList(data.memberUids, 1, 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSquadMessage(data, groupId, msgId) {
+      return data.keys().hasAll(['id', 'groupId', 'senderUid', 'senderName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'groupId', 'senderUid', 'senderName', 'senderTag', 'text', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == msgId
+        && isValidId(data.groupId)
+        && data.groupId == groupId
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && isBoundedString(data.senderName, 1, 48)
+        && (!('senderTag' in data) || isBoundedString(data.senderTag, 1, 16))
+        && isBoundedString(data.text, 1, 400)
+        && data.createdAt is timestamp;
+    }
+
+    function isSquadMember(groupId) {
+      let grp = get(/databases/$(database)/documents/squadGroups/$(groupId));
+      return grp != null && (request.auth.uid in grp.data.memberUids);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Public Profile (Non-PII) & Private PII Subcollection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'favoriteRole', 'playerTag', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      match /private/info {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'cloudSyncEnabled', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+      }
+    }
+
+    // 2. Cloud World Save Snapshots (Strictly Owner-Only)
+    match /worldSaves/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWorldSaveSnapshot(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWorldSaveSnapshot(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'version', 'bondScore', 'playerPoints', 'photosTaken',
+          'moodMotka', 'moodMotki', 'activeZone', 'activeActivity',
+          'homeCustom', 'evolutionMotka', 'evolutionMotki', 'memoryPrivacy',
+          'memoriesMotka', 'memoriesMotki', 'sharedMemories', 'npcMemoryNotes',
+          'missions', 'achievements', 'visitedZones',
+          'playerProfile', 'aiBrains', 'worldDayCount', 'awayTimeline',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // 3. Multiplayer Room Invites (Host-owned writes, active invite reads)
+    match /roomInvites/{inviteId} {
+      allow get: if isSignedIn()
+        && isValidId(inviteId)
+        && (existing().hostUid == request.auth.uid || existing().status == 'active');
+      allow list: if isSignedIn()
+        && (resource.data.hostUid == request.auth.uid || resource.data.status == 'active');
+      allow create: if isVerifiedUser()
+        && isValidId(inviteId)
+        && isValidRoomInvite(incoming(), inviteId)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(inviteId)
+        && isValidRoomInvite(incoming(), inviteId)
+        && existing().hostUid == request.auth.uid
+        && existing().status != 'closed'
+        && incoming().hostUid == existing().hostUid
+        && incoming().inviteId == existing().inviteId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['activeZone', 'targetRole', 'updatedAt'])) ||
+          (incoming().status == 'closed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(inviteId)
+        && existing().hostUid == request.auth.uid;
+    }
+
+    // 4. Personal ID Tag Directory (Strictly Non-PII, Exact ID Lookup Only, No Listing)
+    match /playerTags/{tagId} {
+      allow get: if isSignedIn() && isValidId(tagId) && isValidPlayerTagFormat(tagId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(tagId)
+        && isValidPlayerTagCard(incoming(), tagId)
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(tagId)
+        && isValidPlayerTagCard(incoming(), tagId)
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().playerTag == existing().playerTag
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'avatar', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(tagId) && existing().uid == request.auth.uid;
+    }
+
+    // 5. Pairwise Friendships (Canonical uidA_uidB key)
+    match /friendships/{pairId} {
+      allow get: if isSignedIn()
+        && isValidId(pairId)
+        && (resource == null || existing().uidA == request.auth.uid || existing().uidB == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.uidA == request.auth.uid || resource.data.uidB == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(pairId)
+        && isValidFriendship(incoming(), pairId)
+        && incoming().requestedBy == request.auth.uid
+        && incoming().status == 'pending'
+        && (incoming().uidA == request.auth.uid || incoming().uidB == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(pairId)
+        && isValidFriendship(incoming(), pairId)
+        && existing().status == 'pending'
+        && (existing().uidA == request.auth.uid || existing().uidB == request.auth.uid)
+        && existing().requestedBy != request.auth.uid
+        && incoming().status == 'accepted'
+        && incoming().pairId == existing().pairId
+        && incoming().uidA == existing().uidA
+        && incoming().uidB == existing().uidB
+        && incoming().requestedBy == existing().requestedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(pairId)
+        && (existing().uidA == request.auth.uid || existing().uidB == request.auth.uid);
+    }
+
+    // 6. Private 1-to-1 Chat Messages (Gated by Master Gate: friendships/{pairId}.status == 'accepted')
+    match /privateChats/{pairId}/messages/{msgId} {
+      allow get: if isSignedIn() && isValidId(pairId) && isValidId(msgId) && isAcceptedFriendPair(pairId);
+      allow list: if isSignedIn() && isValidId(pairId) && isAcceptedFriendPair(pairId);
+      allow create: if isVerifiedUser()
+        && isValidId(pairId)
+        && isValidId(msgId)
+        && isValidPrivateChatMessage(incoming(), pairId, msgId)
+        && incoming().createdAt == request.time
+        && isAcceptedFriendPair(pairId);
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidId(pairId)
+        && isValidId(msgId)
+        && existing().senderUid == request.auth.uid
+        && isAcceptedFriendPair(pairId);
+    }
+
+    // 7. Squad Groups & Bounded Group Chat
+    match /squadGroups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+      allow create: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidSquadGroup(incoming(), groupId)
+        && incoming().ownerUid == request.auth.uid
+        && (request.auth.uid in incoming().memberUids)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidSquadGroup(incoming(), groupId)
+        && incoming().groupId == existing().groupId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'memberUids', 'updatedAt'])) ||
+          (
+            (request.auth.uid in incoming().memberUids)
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(groupId) && existing().ownerUid == request.auth.uid;
+
+      match /messages/{msgId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(msgId) && isSquadMember(groupId);
+        allow list: if isSignedIn() && isValidId(groupId) && isSquadMember(groupId);
+        allow create: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(msgId)
+          && isValidSquadMessage(incoming(), groupId, msgId)
+          && incoming().createdAt == request.time
+          && isSquadMember(groupId);
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(groupId)
+          && isValidId(msgId)
+          && existing().senderUid == request.auth.uid
+          && isSquadMember(groupId);
+      }
+    }
+  }
+}

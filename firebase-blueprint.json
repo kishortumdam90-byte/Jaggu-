@@ -1,0 +1,488 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public display profile without PII for Motka & Motki players.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "favoriteRole": {
+          "type": "string",
+          "enum": ["motka", "motki", "observer"]
+        },
+        "playerTag": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^MM-[A-Z0-9]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "favoriteRole", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Owner-only PII record storing verified email and sync preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "cloudSyncEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "cloudSyncEnabled", "updatedAt"]
+    },
+    "WorldSaveSnapshot": {
+      "title": "WorldSaveSnapshot",
+      "description": "Cross-device cloud save snapshot for Motka & Motki Beyond Reality state (native Maps & Lists).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "bondScore": {
+          "type": "integer"
+        },
+        "playerPoints": {
+          "type": "integer"
+        },
+        "photosTaken": {
+          "type": "integer"
+        },
+        "moodMotka": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "moodMotki": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "activeZone": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeActivity": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "homeCustom": {
+          "type": "object",
+          "description": "Villa customization map"
+        },
+        "evolutionMotka": {
+          "type": "object"
+        },
+        "evolutionMotki": {
+          "type": "object"
+        },
+        "memoryPrivacy": {
+          "type": "object"
+        },
+        "memoriesMotka": {
+          "type": "array"
+        },
+        "memoriesMotki": {
+          "type": "array"
+        },
+        "sharedMemories": {
+          "type": "array"
+        },
+        "npcMemoryNotes": {
+          "type": "object"
+        },
+        "missions": {
+          "type": "array"
+        },
+        "achievements": {
+          "type": "array"
+        },
+        "visitedZones": {
+          "type": "array"
+        },
+        "playerProfile": {
+          "type": "object",
+          "description": "Personal ID and 3D avatar customization state"
+        },
+        "aiBrains": {
+          "type": "object",
+          "description": "Independent AI brain parameters for companions"
+        },
+        "worldDayCount": {
+          "type": "integer"
+        },
+        "awayTimeline": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "version",
+        "bondScore",
+        "playerPoints",
+        "photosTaken",
+        "moodMotka",
+        "moodMotki",
+        "activeZone",
+        "activeActivity",
+        "homeCustom",
+        "memoryPrivacy",
+        "visitedZones",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomInvite": {
+      "title": "RoomInvite",
+      "description": "Shareable live WebSocket multiplayer room invite metadata.",
+      "type": "object",
+      "properties": {
+        "inviteId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomCode": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "hostUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "targetRole": {
+          "type": "string",
+          "enum": ["motka", "motki", "observer"]
+        },
+        "activeZone": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "closed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "inviteId",
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "targetRole",
+        "activeZone",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerTagCard": {
+      "title": "PlayerTagCard",
+      "description": "Strictly non-PII public Personal ID card for MM-XXXXXX friend discovery.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerTag": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^MM-[A-Z0-9]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "avatar": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "playerTag", "displayName", "bio", "avatar", "updatedAt"]
+    },
+    "FriendshipRecord": {
+      "title": "FriendshipRecord",
+      "description": "Canonical pairwise friendship link between two verified players.",
+      "type": "object",
+      "properties": {
+        "pairId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uidA": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uidB": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameA": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "nameB": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "tagA": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "tagB": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted"]
+        },
+        "requestedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pairId",
+        "uidA",
+        "uidB",
+        "nameA",
+        "nameB",
+        "tagA",
+        "tagB",
+        "status",
+        "requestedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateChatMessage": {
+      "title": "PrivateChatMessage",
+      "description": "1-to-1 private message gated by accepted friendship.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pairId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "senderTag": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "pairId", "senderUid", "senderName", "text", "createdAt"]
+    },
+    "SquadGroup": {
+      "title": "SquadGroup",
+      "description": "Bounded friend squad group for persistent group messaging.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["groupId", "name", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "SquadGroupMessage": {
+      "title": "SquadGroupMessage",
+      "description": "Group chat message gated by squad membership.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "senderTag": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "groupId", "senderUid", "senderName", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public display info for signed-in Motka & Motki players (strictly non-PII)."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-isolated private PII and sync settings."
+    },
+    "/worldSaves/{userId}": {
+      "schema": { "$ref": "#/entities/WorldSaveSnapshot" },
+      "description": "Owner-only cloud save snapshot synced between devices."
+    },
+    "/roomInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoomInvite" },
+      "description": "Active multiplayer room invite descriptors."
+    },
+    "/playerTags/{tagId}": {
+      "schema": { "$ref": "#/entities/PlayerTagCard" },
+      "description": "Exact-ID non-PII Personal ID lookup cards for adding friends."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/FriendshipRecord" },
+      "description": "Pairwise friend requests and accepted friendships keyed by sorted uidA_uidB."
+    },
+    "/privateChats/{pairId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/PrivateChatMessage" },
+      "description": "Private 1-to-1 chat messages gated by accepted friendship."
+    },
+    "/squadGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/SquadGroup" },
+      "description": "Friend squad groups with bounded member lists (<= 20)."
+    },
+    "/squadGroups/{groupId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/SquadGroupMessage" },
+      "description": "Squad group messages gated by parent squad memberUids."
+    }
+  }
+}

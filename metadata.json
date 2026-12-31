@@ -1,0 +1,6 @@
+{
+  "name": "Motka & Motki – Living AI World",
+  "description": "A cozy 3D living AI world where Motka and Motki live, talk, feel emotions, remember moments, and play autonomously with real Hindi AI voices.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

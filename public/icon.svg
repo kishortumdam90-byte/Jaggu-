@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#e89a67" />
+      <stop offset="65%" stop-color="#c8624d" />
+      <stop offset="100%" stop-color="#9e4234" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)" />
+  <!-- Floating coral heart -->
+  <path d="M256 172 c-26-34 -72-10 -56 26 c10 22 56 54 56 54 s46-32 56-54 c16-36 -30-60 -56-26 z" fill="#ff7366" />
+  <!-- Motka (brown bear) -->
+  <circle cx="144" cy="240" r="24" fill="#6f4329" />
+  <circle cx="212" cy="236" r="22" fill="#6f4329" />
+  <ellipse cx="182" cy="316" rx="76" ry="86" fill="#8b5535" />
+  <ellipse cx="184" cy="322" rx="32" ry="22" fill="#dfb38e" />
+  <circle cx="164" cy="296" r="6" fill="#2a1a12" />
+  <circle cx="204" cy="296" r="6" fill="#2a1a12" />
+  <ellipse cx="184" cy="314" rx="8" ry="6" fill="#3a2115" />
+  <circle cx="146" cy="318" r="10" fill="#f08982" opacity="0.7" />
+  <!-- Motki (cream panda) -->
+  <circle cx="298" cy="238" r="22" fill="#462b1f" />
+  <circle cx="370" cy="240" r="24" fill="#462b1f" />
+  <ellipse cx="330" cy="316" rx="76" ry="86" fill="#fff4e6" />
+  <ellipse cx="308" cy="298" rx="18" ry="14" fill="#5b3928" />
+  <ellipse cx="352" cy="298" rx="18" ry="14" fill="#5b3928" />
+  <circle cx="310" cy="298" r="5" fill="#1e120c" />
+  <circle cx="350" cy="298" r="5" fill="#1e120c" />
+  <ellipse cx="330" cy="314" rx="8" ry="6" fill="#3a2115" />
+  <circle cx="366" cy="318" r="10" fill="#f5a2ab" opacity="0.75" />
+  <rect x="274" y="366" width="112" height="22" rx="11" fill="#7c4a2e" />
+</svg>
