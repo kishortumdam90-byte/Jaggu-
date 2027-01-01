@@ -185,6 +185,8 @@ export const CAMERA_MODES: Array<{
   { id: 'movie', label: '6. Auto Movie', desc: 'AI-directed film camera' },
   { id: 'wide_city', label: '7. Wide City', desc: 'Aerial city & valley vista' },
   { id: 'follow', label: '8. Follow Cam', desc: 'Smoothly tracks Motka & Motki' },
+  { id: 'airplane_cam', label: '9. Airplane Sky Cam', desc: 'Chase cam riding in the explorer airplane' },
+  { id: 'space_cam', label: '10. Space Galaxy Cam', desc: 'Rocket orbit cam around Earth & planets' },
 ];
 
 export interface WorldLocationMeta {
@@ -648,6 +650,32 @@ export const WORLD_LOCATIONS: WorldLocationMeta[] = [
     worldX: 29.5,
     worldZ: 14.5,
   },
+  {
+    id: 'sky_tour',
+    labelEn: 'Airplane Sky Explorer',
+    labelHi: 'हवाई जहाज़ वर्ल्ड टूर',
+    category: 'transit',
+    desc: 'Motka & Motki fly inside a 3D airplane exploring the entire city, beach & valley from the sky',
+    cameraPreset: 'airplane_cam',
+    defaultActivity: 'airplane_tour',
+    mapX: 60,
+    mapY: 42,
+    worldX: 0,
+    worldZ: 0,
+  },
+  {
+    id: 'outer_space',
+    labelEn: 'Space Rocket & Galaxy',
+    labelHi: 'स्पेस रॉकेट व पृथ्वी की सैर',
+    category: 'transit',
+    desc: 'Blast off beyond Earth in a 3D space rocket to see Earth, Moon, Saturn & Spiral Galaxy',
+    cameraPreset: 'space_cam',
+    defaultActivity: 'space_galaxy',
+    mapX: 90,
+    mapY: 16,
+    worldX: 0,
+    worldZ: 0,
+  },
 ];
 
 export const ACTIVITY_META: Record<
@@ -688,6 +716,8 @@ export const ACTIVITY_META: Record<
   hold_hands: { labelHi: 'हाथ पकड़कर चलना', labelEn: 'Hold Hands Walk', zone: 'meadow', summary: 'Walking closely side-by-side holding hands affectionately' },
   slap: { labelHi: 'मज़ाकिया थप्पड़', labelEn: 'Playful Slap', zone: 'meadow', summary: 'A hilarious cartoon slap & dramatic comical reaction' },
   mela_ride: { labelHi: 'मेला झूला व ड्रैगन राइड', labelEn: 'Mela Rides (Jhula & Dragon)', zone: 'amusement_park', summary: 'Riding the spinning Giant Jhula Ferris Wheel, Dragon Ride, and Carousel at the Mela!' },
+  airplane_tour: { labelHi: 'हवाई जहाज़ वर्ल्ड एक्सप्लोरर', labelEn: 'Airplane World Tour', zone: 'sky_tour', summary: 'Flying high inside a 3D explorer airplane touring the entire city, ocean beach & waterfall!' },
+  space_galaxy: { labelHi: 'स्पेस रॉकेट व गैलेक्सी सैर', labelEn: 'Space Rocket & Galaxy', zone: 'outer_space', summary: 'Cruising past Earth, Moon, Saturn and glowing Spiral Galaxy inside a 3D space rocket!' },
 };
 
 export const CITY_NPCS: NpcProfile[] = [
@@ -1548,6 +1578,28 @@ export const OFFLINE_SCRIPTS: Array<{
       { speaker: 'choco', text: 'अरे जग्गू भाई, रेस्टोरेंट में इतना मेन्यू क्यों देख रहे हो? ऑर्डर तो हमेशा बड़ा बर्गर ही करते हो!', emotion: 'Playful' },
       { speaker: 'jaggu', text: 'चुप कर चोको! आज बॉस के नाम एक ग्रैंड पार्टी मेरी तरफ से!', emotion: 'Caring' },
       { speaker: 'motki', text: 'वाह! इसी बात पर मोटका मेरी फेवरेट चॉकलेट पेस्ट्री ले आओ!', emotion: 'Happy' },
+    ],
+  },
+  {
+    category: 'sweet_love',
+    activity: 'airplane_tour',
+    zone: 'sky_tour',
+    turns: [
+      { speaker: 'motka', text: 'कप्तान मोटका बोल रहा हूँ बॉस! हमारा हवाई जहाज़ बादलों के ऊपर उड़ चुका है!', emotion: 'Excited' },
+      { speaker: 'motki', text: 'देखो न मोटका, ऊपर से पूरा शहर, बीच और झरना कितना खूबसूरत लग रहा है!', emotion: 'Happy' },
+      { speaker: 'choco', text: 'विंडो सीट से नीचे देखो जग्गू, मेले का झूला भी दिख रहा है बॉस!', emotion: 'Excited' },
+      { speaker: 'jaggu', text: 'शानदार उड़ान है बॉस! आज आसमान से पूरी दुनिया घूम लेंगे!', emotion: 'Playful' },
+    ],
+  },
+  {
+    category: 'surprise',
+    activity: 'space_galaxy',
+    zone: 'outer_space',
+    turns: [
+      { speaker: 'motka', text: 'थ्री... टू... वन... लिफ्ट ऑफ बॉस! हमारा रॉकेट पृथ्वी से बाहर अंतरिक्ष में पहुंच गया!', emotion: 'Surprised' },
+      { speaker: 'motki', text: 'वाह मोटका! हमारी नीली पृथ्वी और चमकती हुई गैलेक्सी कितनी जादुई लग रही है!', emotion: 'Excited' },
+      { speaker: 'choco', text: 'बॉस सामने देखो, चाँद, मंगल और शनि ग्रह के सुनहरे छल्ले कितने करीब हैं!', emotion: 'Curious' },
+      { speaker: 'jaggu', text: 'रॉकेट फुल थ्रस्टर पर है बॉस, आज पूरी गैलेक्सी की सैर करेंगे!', emotion: 'Happy' },
     ],
   },
 ];

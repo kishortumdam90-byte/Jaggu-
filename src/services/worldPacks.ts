@@ -1,5 +1,6 @@
 import { BASE_APP_SIZE_MB, WORLD_PACKS_CATALOG } from '../data/worldPacksCatalog';
 import type { WorldPackId } from '../types/world';
+import { apiUrl } from './apiBase';
 
 const PACK_CACHE_KEY = 'motka_motki_hd_pack_cache_v3';
 const CACHE_STORAGE_NAME = 'motka-world-packs-v3';
@@ -100,7 +101,7 @@ export async function downloadWorldPack(
 ): Promise<InstalledPackRecord> {
   onProgress(3, 'Connecting to pack server...');
   const url = `/api/packs/${encodeURIComponent(packId)}`;
-  const res = await fetch(url, { signal, cache: 'no-store' });
+  const res = await fetch(apiUrl(url), { signal, cache: 'no-store' });
   if (!res.ok) {
     throw new Error(`Pack download failed (HTTP ${res.status}). Tap Retry.`);
   }

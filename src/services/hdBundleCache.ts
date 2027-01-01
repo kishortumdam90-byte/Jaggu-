@@ -29,8 +29,9 @@ export async function getHdBundleCacheStatus(): Promise<HdBundleCacheStatus> {
   let manifest: HdBundleManifest | null = null;
   try {
     const res = await fetch(HD_MANIFEST_URL, { cache: 'no-cache' });
-    if (res.ok) {
-      manifest = (await res.json()) as HdBundleManifest;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && ct.includes('application/json')) {
+      manifest = (await res.json().catch(() => null)) as HdBundleManifest | null;
     }
   } catch {
     // Offline or unavailable

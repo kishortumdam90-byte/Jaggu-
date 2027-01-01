@@ -59,6 +59,8 @@ const ZONE_ALIASES: Array<{ keywords: RegExp; zone: ZoneId; activity?: ActivityI
   { keywords: rx('tea|coffee|chai|चाय|कॉफी'), zone: 'tea_rug', activity: 'drink_coffee' },
   { keywords: rx('meadow|valley|मैदान'), zone: 'meadow', activity: 'walk_together' },
   { keywords: rx('parking|पार्किंग'), zone: 'parking_building', activity: 'drive_car' },
+  { keywords: rx('airplane|aeroplane|plane|jahaj|हवाई जहाज|जहाज|उड़ान'), zone: 'sky_tour', activity: 'airplane_tour' },
+  { keywords: rx('rocket|space|galaxy|earth|planet|antariksh|पृथ्वी|रॉकेट|स्पेस|अंतरिक्ष|गैलेक्सी'), zone: 'outer_space', activity: 'space_galaxy' },
 ];
 
 function replyText(lang: DetectedLanguage, hi: string, hinglish: string, en: string): string {
@@ -772,6 +774,123 @@ function parseSingleClause(
         },
       ],
       bondDelta: 2,
+      source: 'offline',
+    };
+  }
+
+  // 5b. Airplane World Explorer & Space Rocket Galaxy Explorer (with HD Target Selection)
+  if (
+    rx('space|galaxy|rocket|planet|antariksh|moon|chand|चांद|चाँद|mars|mangal|मंगल|saturn|shani|शनि|jupiter|brihaspati|बृहस्पति|रॉकेट|अंतरिक्ष|स्पेस|गैलेक्सी|ग्रह').test(lower)
+  ) {
+    const rocketTarget = rx('galaxy|milky|गैलेक्सी|आकाशगंगा').test(lower)
+      ? 'galaxy'
+      : rx('moon|chand|lunar|चांद|चाँद').test(lower)
+      ? 'moon'
+      : rx('mars|mangal|मंगल').test(lower)
+      ? 'mars'
+      : rx('saturn|shani|rings|शनि').test(lower)
+      ? 'saturn'
+      : rx('jupiter|brihaspati|बृहस्पति').test(lower)
+      ? 'jupiter'
+      : 'earth';
+    return {
+      detectedLanguage: lang,
+      actions: [
+        {
+          actionType: 'start_activity',
+          activity: 'space_galaxy',
+          zone: 'outer_space',
+          target: 'all',
+          flightTarget: rocketTarget,
+        },
+        { actionType: 'camera_control', cameraPreset: 'space_cam' },
+      ],
+      responseTurns: [
+        {
+          speaker: 'motka',
+          text: replyText(
+            lang,
+            rocketTarget === 'galaxy'
+              ? 'थ्री टू वन लिफ्ट ऑफ बॉस! हमारा रॉकेट सीधी फुल HD मिल्की-वे गैलेक्सी की ओर उड़ चला है!'
+              : rocketTarget === 'earth'
+              ? 'थ्री टू वन लिफ्ट ऑफ बॉस! हम सब रॉकेट में बैठकर नीली पृथ्वी के बाहर अंतरिक्ष की सैर पर निकल चुके हैं!'
+              : `जी बॉस! रॉकेट सीधा ${rocketTarget.toUpperCase()} की कक्षा में जा रहा है!`,
+            rocketTarget === 'galaxy'
+              ? 'Three two one lift off Boss! Hamara rocket seedha Full HD Milky Way Galaxy ki taraf ud chala hai!'
+              : rocketTarget === 'earth'
+              ? 'Three two one lift off Boss! Hum sab rocket mein baithkar Real Earth ke bahar space dekhne nikal chuke hain!'
+              : `Ji Boss! Rocket seedha ${rocketTarget.toUpperCase()} orbit ki taraf badh raha hai!`,
+            rocketTarget === 'galaxy'
+              ? 'Three two one lift off Boss! Our space rocket is heading straight toward the Full HD Milky Way Galaxy!'
+              : rocketTarget === 'earth'
+              ? 'Three two one lift off Boss! We launched our space rocket outside Real Earth to explore space!'
+              : `Roger Boss! Steering our space rocket into ${rocketTarget.toUpperCase()} orbit!`,
+          ),
+          emotion: 'Surprised',
+          voiceMood: 'Surprise',
+          voiceStyle: 'Awestruck space explorer tone',
+        },
+        {
+          speaker: 'motki',
+          text: replyText(
+            lang,
+            'बॉस, नीचे कंट्रोल पैनल से आप खुद भी रॉकेट को बाएँ-दाएँ या ऊपर-नीचे चला सकते हैं!',
+            'Boss, screen ke control panel se aap khud bhi rocket ko left-right, up-down aur turbo pilot kar sakte hain!',
+            'Boss, you can use the cockpit control panel buttons to pilot, boost, and warp to any planet!',
+          ),
+          emotion: 'Excited',
+          voiceMood: 'Happy',
+          voiceStyle: 'Joyful excited tone',
+        },
+      ],
+      bondDelta: 3,
+      source: 'offline',
+    };
+  }
+
+  if (
+    rx('airplane|aeroplane|aroplane|plane|jahaj|हवाई जहाज|एरोप्लेन|जहाज|आसमान|real earth|prithvi|पृथ्वी|ऊपर उड़|upar ud|high altitude').test(lower)
+  ) {
+    const planeTarget = rx('real earth|earth|prithvi|dharti|upar|high|sky view|space view|पृथ्वी|धरती|ऊपर|ऊँचाई').test(lower)
+      ? 'stratosphere'
+      : rx('beach|ocean|samundar|समुद्र|बीच').test(lower)
+      ? 'beach'
+      : rx('mela|fair|jhula|मेला').test(lower)
+      ? 'mela'
+      : 'city';
+    return {
+      detectedLanguage: lang,
+      actions: [
+        {
+          actionType: 'start_activity',
+          activity: 'airplane_tour',
+          zone: 'sky_tour',
+          target: 'all',
+          flightTarget: planeTarget,
+        },
+        { actionType: 'camera_control', cameraPreset: 'airplane_cam' },
+      ],
+      responseTurns: [
+        {
+          speaker: 'motka',
+          text: replyText(
+            lang,
+            planeTarget === 'stratosphere'
+              ? 'जी बॉस! हवाई जहाज़ बहुत ऊपर उड़ रहा है—नीचे देखिए पूरी असली गोल पृथ्वी, बादल और नीला वायुमंडल चमक रहा है!'
+              : 'जी बॉस! मोटका-मोटकी, चोको और जग्गू हवाई जहाज़ में बैठकर आसमान से पूरी दुनिया घूम रहे हैं!',
+            planeTarget === 'stratosphere'
+              ? 'Ji Boss! Airplane upar stratosphere mein chadh raha hai—neeche dekhiye ekdum Real Earth, clouds aur blue atmosphere dikh raha hai!'
+              : 'Ji Boss! Motka-Motki, Choco aur Jaggu airplane mein baithkar aasman se poori duniya ghoom rahe hain!',
+            planeTarget === 'stratosphere'
+              ? 'Climbing to high altitude Boss! Look below—our curved Real Earth, oceans, clouds, and blue atmosphere shine clearly!'
+              : 'Yes Boss! Motka, Motki, Choco, and Jaggu are flying in our 3D airplane exploring the world from the sky!',
+          ),
+          emotion: 'Excited',
+          voiceMood: 'Happy',
+          voiceStyle: 'Adventurous pilot tone',
+        },
+      ],
+      bondDelta: 3,
       source: 'offline',
     };
   }
@@ -2461,26 +2580,42 @@ function parseSingleClause(
     };
   }
 
-  // 21. Friendly conversation fallback when offline
+  // 21. Warm Smart Conversational Reply (understands casual chat seamlessly)
+  const wordCount = transcript.split(/\s+/).filter(Boolean).length;
+  const isQuestion = /\?|kya|kaise|kyun|kahan|kab|kaun|what|why|how|where|who|बोलो|बताओ/i.test(lower);
   return {
     detectedLanguage: lang,
     actions: [{ actionType: 'chat_only' }],
-    clarificationNeeded: true,
+    clarificationNeeded: false,
     responseTurns: [
       {
         speaker: leadSpeaker,
-        text: replyText(
-          lang,
-          `जी ${userHi}! आपकी बात सुन रहा हूँ—बोलिए बैठना है, उठना है, ट्रैक्टर लाना है, बॉक्सिंग खेलनी है या घूमने चलना है?`,
-          `Ji ${userHinglish}! Sun raha hoon—boliye baithna hai, uthna hai, tractor laana hai, boxing karni hai ya ghoomne chalna hai?`,
-          `Listening carefully, ${userEn}! Want us to sit, stand, walk, bring the tractor, box, race, or fish?`,
-        ),
-        emotion: 'Curious',
-        voiceMood: 'Caring',
-        voiceStyle: 'Gentle warm conversational tone',
+        text: isQuestion
+          ? replyText(
+              lang,
+              `बिल्कुल ${userHi}! मैं सब समझ रहा हूँ—अगर आप चाहें तो हम अभी हवाई जहाज़ में ऊपर जाकर असली पृथ्वी देख सकते हैं, या रॉकेट से गैलेक्सी घूम सकते हैं!`,
+              `Bilkul ${userHinglish}! Main aapki baat samajh raha hoon—chahein toh abhi Airplane upar le jaakar Real Earth dekhein ya Rocket se HD Galaxy ghoomein!`,
+              `Got it ${userEn}! I understand—whenever you are ready, we can fly high in the Airplane to see Real Earth or launch the Space Rocket!`,
+            )
+          : wordCount >= 3
+          ? replyText(
+              lang,
+              `वाह ${userHi}, आपने बिल्कुल सही कहा! मोटका, मोटकी, चोको और जग्गू आपकी हर बात बड़े ध्यान से सुन रहे हैं।`,
+              `Wah ${userHinglish}, aapne bilkul sahi kaha! Motka, Motki, Choco aur Jaggu aapki baat sun rahe hain—aage kya karein Boss?`,
+              `That sounds awesome ${userEn}! Motka, Motki, Choco, and Jaggu are right here with you—what adventure should we try next?`,
+            )
+          : replyText(
+              lang,
+              `जी ${userHi}! मैं आपकी बात सुन रहा हूँ—बोलिए प्लेन उड़ाएँ, रॉकेट में स्पेस चलें, ट्रैक्टर चलाएँ या मज़े करें?`,
+              `Ji ${userHinglish}! Sun raha hoon—boliye airplane udayein, rocket se galaxy chalein, tractor laayein ya baatein karein?`,
+              `I am listening, ${userEn}! Should we fly the airplane, launch the space rocket, drive, or just hang out together?`,
+            ),
+        emotion: 'Happy',
+        voiceMood: 'Happy',
+        voiceStyle: 'Warm friendly conversational tone',
       },
     ],
-    bondDelta: 0,
+    bondDelta: 1,
     source: 'offline',
   };
 }

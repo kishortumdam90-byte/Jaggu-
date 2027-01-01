@@ -16,6 +16,9 @@ import type {
   CrowdDensity,
   DetailLevel,
   Emotion,
+  FlightControlState,
+  FlightTargetId,
+  FlightTelemetry,
   GraphicsQuality,
   HeroVehicleVariant,
   HomeCustomConfig,
@@ -39,6 +42,7 @@ import {
   type ProceduralTextures,
 } from './textures';
 import { buildRoadVehicle } from './worldVehicles';
+import type { SeatPose } from './worldSpaceAndFlight';
 import {
   buildLivingWorld,
   groundHeightAt,
@@ -109,6 +113,9 @@ const _vB = new THREE.Vector3();
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _colorTmp = new THREE.Color();
+const _stratTopColor = new THREE.Color(0x050b1f);
+const _stratHorColor = new THREE.Color(0x2867ad);
+const _stratBotColor = new THREE.Color(0x081a38);
 
 export class LivingWorldEngine {
   private container: HTMLElement;
@@ -219,6 +226,31 @@ export class LivingWorldEngine {
   private autoDriveOnArrive: ((zone: ZoneId) => void) | null = null;
   private activeMelaRide: 'ferris' | 'dragon' | 'carousel' | 'all' = 'all';
   private melaSeatTmp = new THREE.Vector3();
+  private flightSeatsTmp: [SeatPose, SeatPose, SeatPose, SeatPose] = [
+    { x: 0, y: 22, z: 0, yaw: 0 },
+    { x: 0, y: 22, z: 0, yaw: 0 },
+    { x: 0, y: 22, z: 0, yaw: 0 },
+    { x: 0, y: 22, z: 0, yaw: 0 },
+  ];
+  private flightCamPosTmp = new THREE.Vector3();
+  private flightCamTargetTmp = new THREE.Vector3();
+  private flightControl: FlightControlState = {
+    manualMode: false,
+    steer: 0,
+    pitch: 0,
+    throttle: 0.72,
+    boost: false,
+    targetBody: 'city',
+  };
+  private flightTelemetry: FlightTelemetry = {
+    mode: 'airplane',
+    altitudeM: 2800,
+    speedKmh: 520,
+    headingDeg: 0,
+    targetBody: 'city',
+    manualMode: false,
+    boost: false,
+  };
   private hdTexturesAbort: AbortController | null = null;
 
   private localAvatar: PlayerAvatarRig;
@@ -281,7 +313,7 @@ export class LivingWorldEngine {
     const h = Math.max(container.clientHeight, 240);
     const initAspect = w / h;
     const initFov = initAspect < 0.85 ? this.baseFov + 6 : this.baseFov;
-    this.camera = new THREE.PerspectiveCamera(initFov, initAspect, 0.2, 340);
+    this.camera = new THREE.PerspectiveCamera(initFov, initAspect, 0.25, 1450);
     this.camera.position.set(0.8, 3.6, 8.6);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -912,6 +944,13 @@ export class LivingWorldEngine {
         .filter((o) => o.mesh.visible)
         .map((o) => ({ x: o.x, z: o.z })),
       crates: [this.world.gtaProps.airdropPos],
+      flight:
+        this.activeActivity === 'airplane_tour' ||
+        this.activeActivity === 'space_galaxy' ||
+        this.activeCameraMode === 'airplane_cam' ||
+        this.activeCameraMode === 'space_cam'
+          ? { ...this.flightTelemetry }
+          : undefined,
     };
   }
 
@@ -1107,6 +1146,65 @@ export class LivingWorldEngine {
     this.setCameraPreset('amusement_park');
   }
 
+  public setFlightControlInput(patch: Partial<FlightControlState>) {
+    Object.assign(this.flightControl, patch);
+  }
+
+  public setFlightTarget(target: FlightTargetId) {
+    this.flightControl.targetBody = target;
+    this.flightControl.manualMode = false;
+  }
+
+  public toggleFlightAutopilot() {
+    this.flightControl.manualMode = !this.flightControl.manualMode;
+    this.flightControl.steer = 0;
+    this.flightControl.pitch = 0;
+  }
+
+  public triggerAirplaneTour(target?: FlightTargetId) {
+    this.exploreActive = false;
+    this.isTitleMode = false;
+    this.isDriving = false;
+    for (const id of ['motka', 'motki', 'choco', 'jaggu'] as const) {
+      this.followModeByChar[id] = 'none';
+      this.getRig(id).isLyingDown = false;
+    }
+    this.flightControl.manualMode = false;
+    this.flightControl.steer = 0;
+    this.flightControl.pitch = 0;
+    this.flightControl.targetBody =
+      target && (target === 'city' || target === 'beach' || target === 'mela' || target === 'stratosphere')
+        ? target
+        : 'city';
+    this.setActivityAndZone('airplane_tour', 'sky_tour');
+    this.setCameraPreset('airplane_cam');
+  }
+
+  public triggerSpaceGalaxy(target?: FlightTargetId) {
+    this.exploreActive = false;
+    this.isTitleMode = false;
+    this.isDriving = false;
+    for (const id of ['motka', 'motki', 'choco', 'jaggu'] as const) {
+      this.followModeByChar[id] = 'none';
+      this.getRig(id).isLyingDown = false;
+    }
+    this.flightControl.manualMode = false;
+    this.flightControl.steer = 0;
+    this.flightControl.pitch = 0;
+    this.flightControl.targetBody =
+      target &&
+      (target === 'earth' ||
+        target === 'moon' ||
+        target === 'mars' ||
+        target === 'saturn' ||
+        target === 'jupiter' ||
+        target === 'galaxy')
+        ? target
+        : 'earth';
+    this.setActivityAndZone('space_galaxy', 'outer_space');
+    this.setCameraPreset('space_cam');
+  }
+
   public setCustomizations(motkaC: CharacterCustomization, motkiC: CharacterCustomization) {
     this.motka.setOptions({ showFlowerCrown: motkaC.showFlowerCrown });
     this.motki.setOptions({
@@ -1122,7 +1220,15 @@ export class LivingWorldEngine {
   public setCameraPreset(preset: CameraPreset) {
     this.activeCameraMode = preset;
 
-    if (preset === 'movie' || preset === 'first_person' || preset === 'third_person' || preset === 'cinematic' || preset === 'follow') {
+    if (
+      preset === 'movie' ||
+      preset === 'first_person' ||
+      preset === 'third_person' ||
+      preset === 'cinematic' ||
+      preset === 'follow' ||
+      preset === 'airplane_cam' ||
+      preset === 'space_cam'
+    ) {
       this.followCharacter = null;
       this.cameraGoalPos = null;
       this.cameraGoalTarget = null;
@@ -1922,15 +2028,28 @@ export class LivingWorldEngine {
       this.lightningFlash = 0;
     }
 
+    const highAlt =
+      this.activeActivity === 'airplane_tour' || this.activeCameraMode === 'airplane_cam'
+        ? this.world.flightSpace.getHighAltitudeFactor()
+        : 0;
+
     const k = 1 - Math.exp(-1.8 * dt);
-    this.world.skyMaterial.uniforms.uTopColor.value.lerp(_colorTmp.setHex(topHex), k);
-    this.world.skyMaterial.uniforms.uHorizonColor.value.lerp(_colorTmp.setHex(horHex), k);
-    this.world.skyMaterial.uniforms.uBottomColor.value.lerp(_colorTmp.setHex(botHex), k);
+    this.world.skyMaterial.uniforms.uTopColor.value
+      .lerp(_colorTmp.setHex(topHex), k)
+      .lerp(_stratTopColor, highAlt * (0.92 * k + 0.08));
+    this.world.skyMaterial.uniforms.uHorizonColor.value
+      .lerp(_colorTmp.setHex(horHex), k)
+      .lerp(_stratHorColor, highAlt * 0.78 * k);
+    this.world.skyMaterial.uniforms.uBottomColor.value
+      .lerp(_colorTmp.setHex(botHex), k)
+      .lerp(_stratBotColor, highAlt * 0.9 * k);
     this.world.terrainMat.color.lerp(_colorTmp.setHex(terrainTint), k);
 
     const fog = this.scene.fog as THREE.FogExp2;
-    fog.color.lerp(_colorTmp.setHex(fogHex), k);
-    fog.density = THREE.MathUtils.damp(fog.density, fogDensity, 2.0, dt);
+    fog.color.lerp(_colorTmp.setHex(highAlt > 0.35 ? 0x1c4c86 : fogHex), k);
+    const baseFog = THREE.MathUtils.lerp(fogDensity, 0.00085, highAlt);
+    const targetFogDensity = this.activeActivity === 'space_galaxy' ? 0.0001 : baseFog;
+    fog.density = THREE.MathUtils.damp(fog.density, targetFogDensity, 2.0, dt);
 
     this.hemiLight.color.lerp(_colorTmp.setHex(hemiSky), k);
     this.hemiLight.groundColor.lerp(_colorTmp.setHex(hemiGround), k);
@@ -1958,7 +2077,8 @@ export class LivingWorldEngine {
     this.world.moonMesh.visible = isNight || effectiveEvening;
 
     const starMat = this.world.starsPoints.material as THREE.PointsMaterial;
-    starMat.opacity = THREE.MathUtils.damp(starMat.opacity, anyRain || isCloudy ? 0 : starsOpacity, 1.8, dt);
+    const effectiveStarsOpacity = Math.max(anyRain || isCloudy ? 0 : starsOpacity, highAlt * 0.92);
+    starMat.opacity = THREE.MathUtils.damp(starMat.opacity, effectiveStarsOpacity, 1.8, dt);
 
     for (const bulb of this.world.stringLightBulbs) {
       (bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = THREE.MathUtils.damp(
@@ -2655,6 +2775,44 @@ export class LivingWorldEngine {
       this.activeActivity === 'mela_ride' &&
       this.activeZone === 'amusement_park';
 
+    const isAirplaneTour =
+      !this.worldPaused &&
+      !this.exploreActive &&
+      !this.isTitleMode &&
+      !this.isDriving &&
+      this.activeActivity === 'airplane_tour';
+
+    const isSpaceGalaxy =
+      !this.worldPaused &&
+      !this.exploreActive &&
+      !this.isTitleMode &&
+      !this.isDriving &&
+      this.activeActivity === 'space_galaxy';
+
+    this.world.flightSpace.setSpaceVisible(isSpaceGalaxy || this.activeCameraMode === 'space_cam');
+
+    if (isSpaceGalaxy || this.activeCameraMode === 'space_cam') {
+      this.world.flightSpace.updateSpaceRocket(
+        this.worldPaused ? 0 : dt,
+        this.elapsed,
+        this.flightControl,
+        this.flightSeatsTmp,
+        this.flightCamPosTmp,
+        this.flightCamTargetTmp,
+        this.flightTelemetry,
+      );
+    } else {
+      this.world.flightSpace.updateAirplane(
+        this.worldPaused ? 0 : dt,
+        this.elapsed,
+        this.flightControl,
+        this.flightSeatsTmp,
+        this.flightCamPosTmp,
+        this.flightCamTargetTmp,
+        this.flightTelemetry,
+      );
+    }
+
     const melaSeatSlotByChar: Record<CharacterId, number> =
       this.activeMelaRide === 'dragon'
         ? { motka: 2, motki: 3, choco: 0, jaggu: 4 }
@@ -2665,7 +2823,9 @@ export class LivingWorldEngine {
     const activeMelaRiders = new Map<CharacterId, { x: number; y: number; z: number; yaw: number }>();
 
     // Per-character voice-command jump physics & wave timers (works in ALL modes)
-    for (const id of ['motka', 'motki', 'choco', 'jaggu'] as const) {
+    const charList: CharacterId[] = ['motka', 'motki', 'choco', 'jaggu'];
+    for (let idx = 0; idx < charList.length; idx++) {
+      const id = charList[idx];
       const rig = this.getRig(id);
       const js = this.charJumpState[id];
       if (!this.worldPaused && (js.y > 0 || js.vy !== 0)) {
@@ -2679,7 +2839,20 @@ export class LivingWorldEngine {
       rig.jumpY = id === 'motka' && this.exploreActive ? Math.max(this.playerJumpY, js.y) : js.y;
       rig.isWaving = this.elapsed < this.charWaveUntil[id];
 
-      if (isRidingMela) {
+      if (isAirplaneTour || isSpaceGalaxy) {
+        const seat = this.flightSeatsTmp[idx];
+        const gY = surfaceHeightAt(seat.x, seat.z);
+        const seatOff = Math.max(0, seat.y - gY);
+        rig.position.set(seat.x, 0, seat.z);
+        rig.targetPos.set(seat.x, 0, seat.z);
+        rig.yOffset = seatOff;
+        rig.targetYOffset = seatOff;
+        rig.isSitting = true;
+        rig.isLyingDown = false;
+        rig.facingYaw = seat.yaw;
+        rig.emotion = 'Excited';
+        activeMelaRiders.set(id, { x: seat.x, y: seat.y, z: seat.z, yaw: seat.yaw });
+      } else if (isRidingMela) {
         const seatYaw = this.world.interiors.getMelaSeatPose(melaSeatSlotByChar[id], this.melaSeatTmp);
         const sx = this.melaSeatTmp.x;
         const sy = this.melaSeatTmp.y;
@@ -2844,6 +3017,14 @@ export class LivingWorldEngine {
       _vB.set(0.0, 1.35, 1.3);
       this.camera.position.lerp(_vA, 1 - Math.exp(-2.2 * dt));
       this.controls.target.lerp(_vB, 1 - Math.exp(-2.2 * dt));
+    } else if (
+      this.activeCameraMode === 'airplane_cam' ||
+      this.activeCameraMode === 'space_cam' ||
+      this.activeActivity === 'airplane_tour' ||
+      this.activeActivity === 'space_galaxy'
+    ) {
+      this.camera.position.lerp(this.flightCamPosTmp, 1 - Math.exp(-3.4 * dt));
+      this.controls.target.lerp(this.flightCamTargetTmp, 1 - Math.exp(-4.2 * dt));
     } else if (this.activeCameraMode === 'first_person') {
       const eyeY = surfaceHeightAt(this.motka.position.x, this.motka.position.z) + this.motka.yOffset + 1.48;
       _vA.set(this.motka.position.x, eyeY, this.motka.position.z + 0.15);

@@ -32,8 +32,10 @@ import {
   Mic,
   Monitor,
   Music,
+  Plane,
   Play,
   RefreshCw,
+  Rocket,
   Shield,
   ShoppingBag,
   Sliders,
@@ -187,6 +189,8 @@ const ACTIVITY_ICONS: Record<ActivityId, React.ComponentType<{ className?: strin
   hold_hands: HeartHandshake,
   slap: Hand,
   mela_ride: Sparkles,
+  airplane_tour: Plane,
+  space_galaxy: Rocket,
 };
 
 const WEATHER_ICONS: Record<

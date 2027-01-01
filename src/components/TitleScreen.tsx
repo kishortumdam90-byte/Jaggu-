@@ -1,24 +1,16 @@
 import React, { useEffect } from 'react';
-import { Film, Heart, Maximize2, Menu, Minimize2, Play, Smartphone } from 'lucide-react';
+import { Film, Heart, Menu, Play } from 'lucide-react';
 
 interface TitleScreenProps {
   onStart: (mode: 'auto' | 'movie') => void;
   onOpenMenu?: () => void;
   offlineSummary?: string;
-  isFullscreen?: boolean;
-  onToggleFullscreen?: () => void;
-  virtualPhoneActive?: boolean;
-  onToggleVirtualPhone?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStart,
   onOpenMenu,
   offlineSummary,
-  isFullscreen = false,
-  onToggleFullscreen,
-  virtualPhoneActive = false,
-  onToggleVirtualPhone,
 }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -33,43 +25,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:p-10 [@media(max-height:520px)]:p-3">
-      {(onToggleFullscreen || onToggleVirtualPhone) && (
-        <div className="pointer-events-auto absolute top-3 right-3 z-30 flex items-center gap-1.5">
-          {onToggleVirtualPhone && (
-            <button
-              type="button"
-              onClick={onToggleVirtualPhone}
-              title="Test Game Inside Virtual Android Phone"
-              aria-label="Test Game Inside Virtual Android Phone"
-              className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold shadow-md transition-colors ${
-                virtualPhoneActive
-                  ? 'border-[#38bdf8] bg-[#0f293d] text-[#e0f2fe]'
-                  : 'border-[#e7d4be]/85 bg-[#fff8f0]/92 text-[#4d3426] hover:bg-white'
-              }`}
-            >
-              <Smartphone className="h-3.5 w-3.5 text-[#c8624d]" />
-              <span className="hidden sm:inline">{virtualPhoneActive ? 'Exit Phone' : 'Virtual Phone'}</span>
-            </button>
-          )}
-          {onToggleFullscreen && (
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Landscape Mode'}
-              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Landscape Mode'}
-              className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#e7d4be]/85 bg-[#fff8f0]/92 px-2.5 text-xs font-semibold text-[#4d3426] shadow-md hover:bg-white"
-            >
-              {isFullscreen ? (
-                <Minimize2 className="h-3.5 w-3.5 text-[#c8624d]" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5 text-[#c8624d]" />
-              )}
-              <span className="hidden sm:inline">{isFullscreen ? 'Exit Full' : 'Landscape Full'}</span>
-            </button>
-          )}
-        </div>
-      )}
-
       <div className="flex flex-col items-center pt-4 md:pt-8 [@media(max-height:520px)]:pt-0">
         <div
           className="pointer-events-auto flex flex-col items-center text-center"

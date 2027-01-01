@@ -47,7 +47,9 @@ export type ActivityId =
   | 'propose'
   | 'hold_hands'
   | 'slap'
-  | 'mela_ride';
+  | 'mela_ride'
+  | 'airplane_tour'
+  | 'space_galaxy';
 
 export type ZoneId =
   | 'meadow'
@@ -90,7 +92,9 @@ export type ZoneId =
   | 'tv_nook'
   | 'road'
   | 'boxing_ring'
-  | 'race_track';
+  | 'race_track'
+  | 'sky_tour'
+  | 'outer_space';
 
 export type ConversationCategory =
   | 'sweet_love'
@@ -199,7 +203,9 @@ export type CameraPreset =
   | 'choco'
   | 'jaggu'
   | 'boxing_ring'
-  | 'race_track';
+  | 'race_track'
+  | 'airplane_cam'
+  | 'space_cam';
 
 export type VoiceMood =
   | 'Happy'
@@ -683,6 +689,7 @@ export interface VoiceCommanderAction {
     | 'graphicsQuality';
   settingValue?: string;
   rideKind?: 'ferris' | 'dragon' | 'carousel' | 'all';
+  flightTarget?: FlightTargetId;
   tvAction?: {
     open?: boolean;
     mode?: 'youtube' | 'apps' | 'browser';
@@ -856,6 +863,38 @@ export interface HudTelemetry {
   citizens: Array<{ x: number; z: number }>;
   orbs: Array<{ x: number; z: number }>;
   crates: Array<{ x: number; z: number }>;
+  flight?: FlightTelemetry;
+}
+
+export type FlightTargetId =
+  | 'city'
+  | 'beach'
+  | 'mela'
+  | 'stratosphere'
+  | 'earth'
+  | 'moon'
+  | 'mars'
+  | 'saturn'
+  | 'jupiter'
+  | 'galaxy';
+
+export interface FlightControlState {
+  manualMode: boolean;
+  steer: number;
+  pitch: number;
+  throttle: number;
+  boost: boolean;
+  targetBody: FlightTargetId;
+}
+
+export interface FlightTelemetry {
+  mode: 'airplane' | 'rocket';
+  altitudeM: number;
+  speedKmh: number;
+  headingDeg: number;
+  targetBody: FlightTargetId;
+  manualMode: boolean;
+  boost: boolean;
 }
 
 export interface PersistedWorldState {

@@ -371,6 +371,14 @@ export class CozyAudioEngine {
         // ignore
       }
     }
+    if (typeof window !== 'undefined') {
+      try {
+        (window.AndroidBridge || window.ChocoAndroidBridge)?.stopSpeaking?.();
+        window.__motkaNativeTtsDone = undefined;
+      } catch {
+        // ignore
+      }
+    }
     this.speakingSpeaker = null;
     if (this.currentEndResolve) {
       const r = this.currentEndResolve;
@@ -459,7 +467,57 @@ export class CozyAudioEngine {
     volume: number,
     voicePitch = 1.0,
   ): Promise<void> {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) {
+    if (typeof window === 'undefined' || !text) {
+      return Promise.resolve();
+    }
+
+    const basePitch =
+      speaker === 'motka'
+        ? 0.92
+        : speaker === 'motki'
+        ? 1.15
+        : speaker === 'choco'
+        ? 1.08
+        : speaker === 'jaggu'
+        ? 1.0
+        : 1.02;
+    const finalPitch = Math.min(1.5, Math.max(0.7, basePitch * voicePitch));
+    const finalRate = Math.min(1.15, Math.max(0.75, playbackRate * 0.96));
+
+    // 1. Native Android APK TextToSpeech (System WebView speechSynthesis is silent on Android!)
+    const androidBridge = window.AndroidBridge || window.ChocoAndroidBridge;
+    if (androidBridge?.speakText) {
+      return new Promise<void>((resolve) => {
+        let settled = false;
+        let safetyTimer = 0;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (safetyTimer) window.clearTimeout(safetyTimer);
+          window.__motkaNativeTtsDone = undefined;
+          if (this.speakingSpeaker === speaker) this.speakingSpeaker = null;
+          if (this.speechEndResolve === finish) this.speechEndResolve = null;
+          resolve();
+        };
+        try {
+          this.speakingSpeaker = speaker;
+          this.speechFallbackStartedAt = performance.now();
+          this.speechEndResolve = finish;
+          window.__motkaNativeTtsDone = finish;
+          const maxWait = Math.min(9500, Math.max(2200, text.length * 85));
+          safetyTimer = window.setTimeout(finish, maxWait);
+          const ok = androidBridge.speakText!(text, speaker, finalRate, finalPitch);
+          if (ok === false) {
+            finish();
+          }
+        } catch {
+          finish();
+        }
+      });
+    }
+
+    // 2. Web Browser SpeechSynthesis fallback
+    if (!('speechSynthesis' in window)) {
       return Promise.resolve();
     }
     return new Promise<void>((resolve) => {
@@ -476,8 +534,7 @@ export class CozyAudioEngine {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = /[\u0900-\u097F]/.test(text) ? 'hi-IN' : 'en-IN';
-        // Keep natural, unhurried conversational pace
-        utterance.rate = Math.min(1.15, Math.max(0.75, playbackRate * 0.94));
+        utterance.rate = finalRate;
         utterance.volume = Math.min(1, Math.max(0.3, volume));
         const voices = window.speechSynthesis.getVoices();
         const hiVoice =
@@ -485,8 +542,7 @@ export class CozyAudioEngine {
           voices.find((v) => /hi[-_]IN|Hindi/i.test(v.lang)) ||
           voices.find((v) => /en[-_]IN/i.test(v.lang));
         if (hiVoice) utterance.voice = hiVoice;
-        const basePitch = speaker === 'motka' ? 0.92 : speaker === 'motki' ? 1.14 : 1.02;
-        utterance.pitch = Math.min(1.5, Math.max(0.7, basePitch * voicePitch));
+        utterance.pitch = finalPitch;
 
         this.speakingSpeaker = speaker;
         this.speechFallbackStartedAt = performance.now();

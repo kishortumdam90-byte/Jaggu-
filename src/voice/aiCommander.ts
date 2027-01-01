@@ -19,6 +19,7 @@ import type {
   ZoneId,
 } from '../types/world';
 import type { DeviceActionResult } from '../services/deviceBridge';
+import { safeFetchJson } from '../services/apiBase';
 import { findNearestZoneFromPosition, parseOfflineVoiceCommand } from './offlineVoiceEngine';
 
 const VALID_ACTIONS = new Set<VoiceActionType>([
@@ -55,6 +56,8 @@ const VALID_ZONES = new Set<string>(
     'tv_nook',
     'road',
     'hotel',
+    'sky_tour',
+    'outer_space',
   ]),
 );
 const VALID_ACTIVITIES = new Set<string>(Object.keys(ACTIVITY_META));
@@ -96,6 +99,8 @@ const VALID_CAMERAS = new Set<CameraPreset>([
   'jaggu',
   'boxing_ring',
   'race_track',
+  'airplane_cam',
+  'space_cam',
 ]);
 
 /**
@@ -194,6 +199,8 @@ export interface GameActionExecutors {
   executeDeviceAction?: (action: NonNullable<VoiceCommanderAction['deviceAction']>) => DeviceActionResult;
   openSmartTv?: (tv: NonNullable<VoiceCommanderAction['tvAction']>) => void;
   triggerMelaRide?: (rideKind?: 'ferris' | 'dragon' | 'carousel' | 'all') => void;
+  triggerAirplaneTour?: (target?: VoiceCommanderAction['flightTarget']) => void;
+  triggerSpaceGalaxy?: (target?: VoiceCommanderAction['flightTarget']) => void;
 }
 
 /**
@@ -290,6 +297,10 @@ export function executeValidatedActions(
         if (a.activity) {
           if (a.activity === 'mela_ride' && exec.triggerMelaRide) {
             exec.triggerMelaRide(a.rideKind || 'all');
+          } else if (a.activity === 'airplane_tour' && exec.triggerAirplaneTour) {
+            exec.triggerAirplaneTour(a.flightTarget);
+          } else if (a.activity === 'space_galaxy' && exec.triggerSpaceGalaxy) {
+            exec.triggerSpaceGalaxy(a.flightTarget);
           } else {
             exec.triggerActivity(a.activity, a.zone);
           }
@@ -449,92 +460,83 @@ export async function runAiCommander(params: {
   }
 
   if (!navigator.onLine) {
-    if (params.offlineFallbackEnabled) {
-      return parseOfflineVoiceCommand(transcript, {
-        routines,
-        customCommands,
-        nameMotka: worldState.customMotka.name,
-        nameMotki: worldState.customMotki.name,
-        nameChoco,
-        nameJaggu,
-        speakerName: activeProfile?.name || 'Boss',
-        contextMemory,
-      });
-    }
-    throw new Error('You are currently offline and offline fallback is disabled.');
+    return parseOfflineVoiceCommand(transcript, {
+      routines,
+      customCommands,
+      nameMotka: worldState.customMotka.name,
+      nameMotki: worldState.customMotki.name,
+      nameChoco,
+      nameJaggu,
+      speakerName: activeProfile?.name || 'Boss',
+      contextMemory,
+    });
   }
 
   try {
-    const controller = new AbortController();
-    const tid = window.setTimeout(() => controller.abort(), 24000);
-    const res = await fetch('/api/voice/commander', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        transcript,
-        speakerProfileName: activeProfile?.name || 'Boss',
-        screen: params.screen,
-        gameMode: params.gameMode,
-        isPaused: params.isPaused,
-        isDriving: params.isDriving,
-        timeOfDay: params.timeOfDay,
-        weather: params.weather,
-        activeZone: worldState.activeZone,
-        activeActivity: worldState.activeActivity,
-        moodMotka: worldState.moodMotka,
-        moodMotki: worldState.moodMotki,
-        moodChoco: worldState.moodChoco || 'Happy',
-        moodJaggu: worldState.moodJaggu || 'Playful',
-        bondScore: worldState.bondScore,
-        nameMotka: worldState.customMotka.name,
-        nameMotki: worldState.customMotki.name,
-        nameChoco,
-        nameJaggu,
-        recentHistory: worldState.conversationHistory.slice(-8),
-        memoriesMotka: worldState.memoriesMotka.slice(-5),
-        memoriesMotki: worldState.memoriesMotki.slice(-5),
-        sharedMemories: worldState.sharedMemories.slice(-3),
-        npcs: CITY_NPCS,
-        routines,
-        contextMemory,
-        playerProfile: worldState.playerProfile,
-        aiBrains: worldState.aiBrains,
-      }),
-    });
-    window.clearTimeout(tid);
-
-    if (!res.ok) {
-      if (params.offlineFallbackEnabled) {
-        return parseOfflineVoiceCommand(transcript, {
-          routines,
-          customCommands,
+    const result = await safeFetchJson<VoiceCommanderResponse>(
+      '/api/voice/commander',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transcript,
+          speakerProfileName: activeProfile?.name || 'Boss',
+          screen: params.screen,
+          gameMode: params.gameMode,
+          isPaused: params.isPaused,
+          isDriving: params.isDriving,
+          timeOfDay: params.timeOfDay,
+          weather: params.weather,
+          activeZone: worldState.activeZone,
+          activeActivity: worldState.activeActivity,
+          moodMotka: worldState.moodMotka,
+          moodMotki: worldState.moodMotki,
+          moodChoco: worldState.moodChoco || 'Happy',
+          moodJaggu: worldState.moodJaggu || 'Playful',
+          bondScore: worldState.bondScore,
           nameMotka: worldState.customMotka.name,
           nameMotki: worldState.customMotki.name,
           nameChoco,
           nameJaggu,
-          speakerName: activeProfile?.name || 'Boss',
+          recentHistory: worldState.conversationHistory.slice(-8),
+          memoriesMotka: worldState.memoriesMotka.slice(-5),
+          memoriesMotki: worldState.memoriesMotki.slice(-5),
+          sharedMemories: worldState.sharedMemories.slice(-3),
+          npcs: CITY_NPCS,
+          routines,
           contextMemory,
-        });
-      }
-      const errData = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errData.error || 'Voice commander service unavailable.');
+          playerProfile: worldState.playerProfile,
+          aiBrains: worldState.aiBrains,
+        }),
+      },
+      18000,
+    );
+
+    if (result.ok && result.data) {
+      return result.data;
     }
 
-    return (await res.json()) as VoiceCommanderResponse;
+    return parseOfflineVoiceCommand(transcript, {
+      routines,
+      customCommands,
+      nameMotka: worldState.customMotka.name,
+      nameMotki: worldState.customMotki.name,
+      nameChoco,
+      nameJaggu,
+      speakerName: activeProfile?.name || 'Boss',
+      contextMemory,
+    });
   } catch {
-    if (params.offlineFallbackEnabled) {
-      return parseOfflineVoiceCommand(transcript, {
-        routines,
-        customCommands,
-        nameMotka: worldState.customMotka.name,
-        nameMotki: worldState.customMotki.name,
-        nameChoco,
-        nameJaggu,
-        contextMemory,
-      });
-    }
-    throw new Error('Could not reach Voice Commander right now.');
+    return parseOfflineVoiceCommand(transcript, {
+      routines,
+      customCommands,
+      nameMotka: worldState.customMotka.name,
+      nameMotki: worldState.customMotki.name,
+      nameChoco,
+      nameJaggu,
+      speakerName: activeProfile?.name || 'Boss',
+      contextMemory,
+    });
   }
 }
 

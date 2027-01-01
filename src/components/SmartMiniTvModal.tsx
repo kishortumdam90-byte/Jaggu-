@@ -13,6 +13,7 @@ import {
   X,
   Youtube,
 } from 'lucide-react';
+import { safeFetchJson } from '../services/apiBase';
 import { executeSafeDeviceAction, isAndroidBridgeAvailable } from '../services/deviceBridge';
 import type { DeviceActionKind, SmartTvState } from '../types/world';
 
@@ -105,9 +106,10 @@ export const SmartMiniTvModal: React.FC<SmartMiniTvModalProps> = ({
       setLoading(true);
       setStatusMsg(null);
       try {
-        const res = await fetch(`/api/youtube/search?q=${encodeURIComponent(q)}`);
-        const data = (await res.json()) as { results?: YoutubeSearchItem[]; error?: string };
-        const items = Array.isArray(data.results) ? data.results : [];
+        const res = await safeFetchJson<{ results?: YoutubeSearchItem[]; error?: string }>(
+          `/api/youtube/search?q=${encodeURIComponent(q)}`,
+        );
+        const items = Array.isArray(res.data?.results) ? res.data.results : [];
         setResults(items);
         if (items.length > 0) {
           onUpdateTv({

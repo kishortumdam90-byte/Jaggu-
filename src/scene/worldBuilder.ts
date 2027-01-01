@@ -9,6 +9,7 @@ import { buildWorldPets, type WorldPetsHandle } from './worldPets';
 import { buildWorldRealismDetails, type RealismHandles } from './worldRealism';
 import { buildGTAAndPUBGWorldProps, type GTAWorldPropsHandle } from './worldGTAProps';
 import { buildWorldInteriorsAndV3Landmarks, type WorldInteriorsAndLandmarksHandles } from './worldInteriors';
+import { buildSpaceAndFlight, type SpaceAndFlightHandles } from './worldSpaceAndFlight';
 
 export const ZONE_POSITIONS: Record<
   ZoneId,
@@ -297,6 +298,22 @@ export const ZONE_POSITIONS: Record<
     motki: new THREE.Vector3(31.2, 0, 19.6),
     label: 'Turbo Racing Circuit',
   },
+  sky_tour: {
+    center: new THREE.Vector3(0, 22, 0),
+    motka: new THREE.Vector3(-0.5, 22.6, 1.0),
+    motki: new THREE.Vector3(0.5, 22.6, 1.0),
+    yOffset: 22.0,
+    sit: true,
+    label: 'Airplane Sky Explorer',
+  },
+  outer_space: {
+    center: new THREE.Vector3(0, 246, 0),
+    motka: new THREE.Vector3(-0.5, 246.8, 1.0),
+    motki: new THREE.Vector3(0.5, 246.8, 1.0),
+    yOffset: 246.0,
+    sit: true,
+    label: 'Space Rocket & Galaxy',
+  },
 };
 
 export function groundHeightAt(x: number, z: number): number {
@@ -415,6 +432,7 @@ export interface WorldHandles {
   realism: RealismHandles;
   gtaProps: GTAWorldPropsHandle;
   interiors: WorldInteriorsAndLandmarksHandles;
+  flightSpace: SpaceAndFlightHandles;
   houseHdExtras: THREE.Group;
   applyHomeCustomization: (config: HomeCustomConfig) => void;
   flowersGroup: THREE.Group;
@@ -495,7 +513,7 @@ export function buildLivingWorld(
       }
     `,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(230, 32, 20), skyMaterial);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(650, 32, 20), skyMaterial);
   scene.add(skyDome);
 
   // Sun & Moon
@@ -1385,6 +1403,8 @@ export function buildLivingWorld(
   const petalsPoints = new THREE.Points(pGeo, petalsMat);
   scene.add(petalsPoints);
 
+  const flightSpace = buildSpaceAndFlight(scene);
+
   return {
     waterUniforms,
     stringLightBulbs,
@@ -1408,6 +1428,7 @@ export function buildLivingWorld(
     realism,
     gtaProps,
     interiors,
+    flightSpace,
     houseHdExtras: houseHandles.hdExtrasGroup,
     applyHomeCustomization: houseHandles.applyCustomization,
     flowersGroup,
@@ -1422,6 +1443,7 @@ export function buildLivingWorld(
     petalsMat,
     terrainMat,
     dispose: () => {
+      flightSpace.dispose();
       terrainGeo.dispose();
       starsGeo.dispose();
       ffGeo.dispose();

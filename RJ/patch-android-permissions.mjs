@@ -3,8 +3,11 @@ import fs from 'fs';
 import path from 'path';
 
 /**
- * Automatically injects Android Microphone (RECORD_AUDIO), Contacts, Phone Dial/Call,
- * App Queries, and WebView + Native AndroidBridge into the Capacitor-generated `android/` project.
+ * Automatically injects:
+ * 1. AndroidManifest permissions (RECORD_AUDIO, CALL_PHONE, READ_CONTACTS) & <queries>
+ * 2. Automatic Fullscreen Landscape orientation (`android:screenOrientation="sensorLandscape"`)
+ * 3. Native AndroidBridge (TextToSpeech for audible Hindi/English bot voices, SpeechRecognizer,
+ *    App Launcher, WhatsApp, Calling & Contacts) + Immersive Fullscreen into MainActivity.java.
  */
 
 const rootDir = process.cwd();
@@ -36,6 +39,12 @@ const QUERIES_BLOCK = `    <queries>
         <intent>
             <action android:name="android.intent.action.DIAL" />
         </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>`;
 
 if (fs.existsSync(manifestPath)) {
@@ -64,11 +73,20 @@ if (fs.existsSync(manifestPath)) {
     changed = true;
   }
 
+  // Force MainActivity to launch automatically in Landscape orientation
+  if (!xml.includes('android:screenOrientation=')) {
+    xml = xml.replace(
+      /<activity([^>]*MainActivity[^>]*)>/,
+      '<activity$1 android:screenOrientation="sensorLandscape">',
+    );
+    changed = true;
+  }
+
   if (changed) {
     fs.writeFileSync(manifestPath, xml, 'utf8');
-    console.log('[Android Patch] Injected permissions and app queries into AndroidManifest.xml');
+    console.log('[Android Patch] Configured landscape orientation, permissions, and app queries in AndroidManifest.xml');
   } else {
-    console.log('[Android Patch] AndroidManifest.xml already contains required permissions.');
+    console.log('[Android Patch] AndroidManifest.xml already patched.');
   }
 } else {
   console.warn('[Android Patch] AndroidManifest.xml not found at:', manifestPath);
@@ -99,19 +117,26 @@ if (mainActPath && mainActPath.endsWith('.java')) {
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.ContactsContract;
 import android.provider.Settings;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -119,11 +144,76 @@ import org.json.JSONObject;
 public class MainActivity extends BridgeActivity {
     private static final int REQ_RECORD_AUDIO = 1001;
     private static final int REQ_CONTACTS = 1002;
+    private static final int REQ_VOICE_INPUT = 1003;
     private PermissionRequest pendingWebPermissionRequest = null;
+    private TextToSpeech nativeTts = null;
+    private volatile boolean ttsReady = false;
+
+    @SuppressWarnings("deprecation")
+    private void applyImmersiveLandscape() {
+        try {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            View decor = getWindow().getDecorView();
+            decor.setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+            );
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void initNativeTts() {
+        try {
+            nativeTts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS && nativeTts != null) {
+                    int res = nativeTts.setLanguage(new Locale("hi", "IN"));
+                    if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        nativeTts.setLanguage(new Locale("en", "IN"));
+                    }
+                    ttsReady = true;
+                    nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String utteranceId) {}
+
+                        @Override
+                        public void onDone(String utteranceId) {
+                            notifyTtsFinished();
+                        }
+
+                        @Override
+                        public void onError(String utteranceId) {
+                            notifyTtsFinished();
+                        }
+                    });
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void notifyTtsFinished() {
+        runOnUiThread(() -> {
+            try {
+                if (this.bridge != null && this.bridge.getWebView() != null) {
+                    this.bridge.getWebView().evaluateJavascript(
+                        "window.__motkaNativeTtsDone && window.__motkaNativeTtsDone();",
+                        null
+                    );
+                }
+            } catch (Exception ignored) {
+            }
+        });
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        applyImmersiveLandscape();
+        initNativeTts();
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -135,6 +225,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
             this.bridge.getWebView().addJavascriptInterface(new ChocoNativeBridge(), "AndroidBridge");
             this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
                 @Override
@@ -170,6 +261,49 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyImmersiveLandscape();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        try {
+            if (nativeTts != null) {
+                nativeTts.stop();
+                nativeTts.shutdown();
+                nativeTts = null;
+            }
+        } catch (Exception ignored) {
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_VOICE_INPUT && resultCode == RESULT_OK && data != null) {
+            ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (matches != null && !matches.isEmpty()) {
+                final String spoken = matches.get(0);
+                runOnUiThread(() -> {
+                    try {
+                        if (this.bridge != null && this.bridge.getWebView() != null) {
+                            this.bridge.getWebView().evaluateJavascript(
+                                "window.__motkaNativeVoiceResult && window.__motkaNativeVoiceResult(" + JSONObject.quote(spoken) + ");",
+                                null
+                            );
+                        }
+                    } catch (Exception ignored) {
+                    }
+                });
+            }
+        }
+    }
+
+    @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_RECORD_AUDIO && pendingWebPermissionRequest != null) {
@@ -183,6 +317,57 @@ public class MainActivity extends BridgeActivity {
     }
 
     private class ChocoNativeBridge {
+        @JavascriptInterface
+        public boolean speakText(String text, String speaker, float rate, float pitch) {
+            if (text == null || text.trim().isEmpty() || nativeTts == null || !ttsReady) {
+                return false;
+            }
+            runOnUiThread(() -> {
+                try {
+                    if (nativeTts == null) return;
+                    boolean hasDevanagari = text.matches(".*[\\\\u0900-\\\\u097F].*");
+                    Locale targetLocale = hasDevanagari ? new Locale("hi", "IN") : new Locale("en", "IN");
+                    int langAvail = nativeTts.isLanguageAvailable(targetLocale);
+                    if (langAvail >= TextToSpeech.LANG_AVAILABLE) {
+                        nativeTts.setLanguage(targetLocale);
+                    }
+                    nativeTts.setSpeechRate(Math.max(0.6f, Math.min(1.4f, rate)));
+                    nativeTts.setPitch(Math.max(0.65f, Math.min(1.45f, pitch)));
+                    String utteranceId = "motka_" + System.currentTimeMillis();
+                    nativeTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
+                } catch (Exception ignored) {
+                    notifyTtsFinished();
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() {
+            runOnUiThread(() -> {
+                try {
+                    if (nativeTts != null) {
+                        nativeTts.stop();
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean startVoiceInput(String lang) {
+            try {
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, (lang != null && !lang.isEmpty()) ? lang : "hi-IN");
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Motka & Motki se baat karein...");
+                startActivityForResult(intent, REQ_VOICE_INPUT);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
         private boolean launchPackage(String pkg) {
             try {
                 Intent intent = getPackageManager().getLaunchIntentForPackage(pkg);
@@ -367,7 +552,7 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActPath, patchedJava, 'utf8');
-  console.log('[Android Patch] Patched MainActivity.java with runtime RECORD_AUDIO + native AndroidBridge.');
+  console.log('[Android Patch] Patched MainActivity.java with auto-landscape, immersive fullscreen, native TextToSpeech, Voice Recognizer & AndroidBridge.');
 } else if (mainActPath) {
   console.log('[Android Patch] Found Kotlin MainActivity at', mainActPath);
 }

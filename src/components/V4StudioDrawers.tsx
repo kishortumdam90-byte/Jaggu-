@@ -43,6 +43,7 @@ import {
   WORLD_LOCATIONS,
   WORLD_PETS,
 } from '../data/catalog';
+import { safeFetchJson } from '../services/apiBase';
 import type { MultiplayerStatus } from '../services/multiplayerClient';
 import type { PublicPlayerTagDoc } from '../services/socialService';
 import type {
@@ -224,10 +225,9 @@ export const V4StudioDrawers: React.FC<V4StudioDrawersProps> = ({
   const refreshPublicRooms = async () => {
     setLoadingRooms(true);
     try {
-      const res = await fetch('/api/multiplayer/rooms');
-      if (res.ok) {
-        const data = (await res.json()) as { rooms?: PublicRoomSummary[] };
-        setPublicRooms(Array.isArray(data.rooms) ? data.rooms : []);
+      const res = await safeFetchJson<{ rooms?: PublicRoomSummary[] }>('/api/multiplayer/rooms');
+      if (res.ok && Array.isArray(res.data?.rooms)) {
+        setPublicRooms(res.data.rooms);
       }
     } catch {
       // Ignore transient network errors
@@ -2011,28 +2011,35 @@ export const NpcChatModal: React.FC<NpcChatModalProps> = ({
     setMessages((prev) => [...prev, { who: playerName || 'You', text: msg }]);
     setLoading(true);
     try {
-      const res = await fetch('/api/npc/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          npcName: npc.name,
-          occupation: npc.occupation,
-          personality: npc.personality,
-          memoryNote,
-          userMessage: `${playerName}: ${msg}`,
-          timeOfDay,
-        }),
-      });
-      const data = (await res.json()) as { reply?: string; updatedMemory?: string };
-      if (data.reply) {
-        setMessages((prev) => [...prev, { who: npc.name, text: data.reply! }]);
-        onSpeakNpcReply?.(npc, data.reply);
+      const res = await safeFetchJson<{ reply?: string; updatedMemory?: string }>(
+        '/api/npc/chat',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            npcName: npc.name,
+            occupation: npc.occupation,
+            personality: npc.personality,
+            memoryNote,
+            userMessage: `${playerName}: ${msg}`,
+            timeOfDay,
+          }),
+        },
+        14000,
+      );
+      if (res.ok && res.data?.reply) {
+        setMessages((prev) => [...prev, { who: npc.name, text: res.data!.reply! }]);
+        onSpeakNpcReply?.(npc, res.data.reply);
+      } else {
+        const localReply = `नमस्ते ${playerName || 'Boss'}! मैं ${npc.name} (${npc.occupation}) हूँ — "${msg}" सुनकर बहुत अच्छा लगा! हमारे शहर और मेले में घूमते रहिए!`;
+        setMessages((prev) => [...prev, { who: npc.name, text: localReply }]);
+        onSpeakNpcReply?.(npc, localReply);
       }
-      if (data.updatedMemory) {
-        onMemoryUpdated(npc.id, data.updatedMemory);
+      if (res.ok && res.data?.updatedMemory) {
+        onMemoryUpdated(npc.id, res.data.updatedMemory);
       }
     } catch {
-      const fallback = 'माफ़ कीजिये, अभी थोड़ा व्यस्त हूँ—थोड़ी देर में बात करते हैं!';
+      const fallback = `नमस्ते ${playerName || 'Boss'}! अभी थोड़ा काम कर रहा हूँ — बताओ क्या मदद करूँ?`;
       setMessages((prev) => [...prev, { who: npc.name, text: fallback }]);
       onSpeakNpcReply?.(npc, fallback);
     } finally {

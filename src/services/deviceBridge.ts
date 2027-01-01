@@ -6,12 +6,17 @@ export interface NativeAndroidBridge {
   callContact?: (contactName: string) => string | boolean | void;
   openWhatsApp?: () => boolean | string | void;
   openUrl?: (url: string) => boolean | string | void;
+  speakText?: (text: string, speaker: string, rate: number, pitch: number) => boolean | void;
+  stopSpeaking?: () => void;
+  startVoiceInput?: (lang: string) => boolean | void;
 }
 
 declare global {
   interface Window {
     AndroidBridge?: NativeAndroidBridge;
     ChocoAndroidBridge?: NativeAndroidBridge;
+    __motkaNativeTtsDone?: () => void;
+    __motkaNativeVoiceResult?: (transcript: string) => void;
   }
 }
 
@@ -23,15 +28,9 @@ export interface DeviceActionResult {
   matches?: Array<{ name: string; phone: string }>;
 }
 
-let virtualPhoneBridge: NativeAndroidBridge | null = null;
-
-export function setVirtualPhoneBridge(bridge: NativeAndroidBridge | null): void {
-  virtualPhoneBridge = bridge;
-}
-
 function getBridge(): NativeAndroidBridge | null {
   if (typeof window === 'undefined') return null;
-  return window.AndroidBridge || window.ChocoAndroidBridge || virtualPhoneBridge || null;
+  return window.AndroidBridge || window.ChocoAndroidBridge || null;
 }
 
 export function isAndroidBridgeAvailable(): boolean {

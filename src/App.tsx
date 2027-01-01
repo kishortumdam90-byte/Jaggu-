@@ -11,9 +11,7 @@ import {
   Brain,
   Camera,
   ChevronDown,
-  ChevronLeft,
   ChevronUp,
-  Circle,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -26,22 +24,20 @@ import {
   Heart,
   Keyboard,
   Map as MapIcon,
-  Maximize2,
   Menu,
   MessageSquare,
   MessageSquareOff,
   Mic,
   MicOff,
-  Minimize2,
   Palette,
   Pause,
+  Plane,
   Play,
-  RotateCw,
+  Rocket,
   Send,
   Settings,
   Sliders,
   SlidersHorizontal,
-  Smartphone,
   Snowflake,
   Sparkles,
   Square,
@@ -59,17 +55,12 @@ import {
 } from 'lucide-react';
 import { DashboardModal, type DashboardAction } from './components/DashboardModal';
 import { Drawers, type DrawerType } from './components/Drawers';
+import { FlightSpaceControls } from './components/FlightSpaceControls';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SmartMiniTvModal } from './components/SmartMiniTvModal';
 import { ExploreActionPad, TacticalMinimap } from './components/TacticalMinimap';
 import { TitleScreen } from './components/TitleScreen';
 import { NpcChatModal, V4StudioDrawers, type MultiplayerTab, type V4DrawerType } from './components/V4StudioDrawers';
-import {
-  VIRTUAL_PHONE_CONTACTS,
-  VirtualPhoneOverlay,
-  type VirtualActiveCall,
-  type VirtualPhoneAppId,
-} from './components/VirtualPhoneOverlay';
 import { VoiceUniverseDrawer } from './components/VoiceUniverseDrawer';
 import {
   ACTIVITY_META,
@@ -90,6 +81,7 @@ import {
 } from './data/catalog';
 import { auth, signInWithGoogle, signOutUser } from './firebase';
 import { LivingWorldEngine } from './scene/LivingWorldEngine';
+import { safeFetchJson } from './services/apiBase';
 import { CozyAudioEngine } from './services/audioEngine';
 import {
   deleteCloudSave,
@@ -97,7 +89,7 @@ import {
   saveWorldToCloud,
   syncUserProfile,
 } from './services/cloudSave';
-import { executeSafeDeviceAction, setVirtualPhoneBridge } from './services/deviceBridge';
+import { executeSafeDeviceAction } from './services/deviceBridge';
 import { MultiplayerClient, type MultiplayerStatus } from './services/multiplayerClient';
 import {
   createSquadGroup,
@@ -136,6 +128,7 @@ import type {
   DialogueTurn,
   DreamSequence,
   Emotion,
+  FlightTargetId,
   FriendRecord,
   GameMode,
   GraphicsQuality,
@@ -170,6 +163,7 @@ import {
   runAiCommander,
   type GameActionExecutors,
 } from './voice/aiCommander';
+import { parseOfflineVoiceCommand } from './voice/offlineVoiceEngine';
 import { TaskPlanner } from './voice/taskPlanner';
 import { ContextualMemoryManager, VoiceLearningTracker } from './voice/voiceContext';
 import {
@@ -242,26 +236,16 @@ export default function App() {
   const [isThinking, setIsThinking] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  useEffect(() => {
+    if (!errorBanner) return;
+    const t = window.setTimeout(() => setErrorBanner(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorBanner]);
   const [typedText, setTypedText] = useState('');
   const [exploreActive, setExploreActive] = useState(false);
   const [hudTelemetry, setHudTelemetry] = useState<HudTelemetry | null>(null);
   const [isTouchDevice] = useState(() =>
     typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0),
-  );
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [virtualPhone, setVirtualPhone] = useState<'off' | 'portrait' | 'landscape'>('off');
-  const [virtualPhoneApp, setVirtualPhoneApp] = useState<VirtualPhoneAppId>('game');
-  const [virtualPhoneRecentsOpen, setVirtualPhoneRecentsOpen] = useState(false);
-  const [virtualPhoneRecentApps, setVirtualPhoneRecentApps] = useState<
-    Exclude<VirtualPhoneAppId, 'home'>[]
-  >(['game']);
-  const [virtualPhoneActiveCall, setVirtualPhoneActiveCall] =
-    useState<VirtualActiveCall | null>(null);
-  const [virtualPhoneBrowserUrl, setVirtualPhoneBrowserUrl] = useState(
-    'https://en.m.wikipedia.org/wiki/Main_Page',
-  );
-  const [virtualPhoneYoutubeQuery, setVirtualPhoneYoutubeQuery] = useState(
-    'Motka Motki cartoon hindi',
   );
 
   // Voice Universe 5.0 state
@@ -605,13 +589,13 @@ export default function App() {
     let alive = true;
     const syncBoot = async () => {
       try {
-        const res = await fetch('/api/world/persistent');
-        if (!res.ok || !alive) return;
-        const data = (await res.json()) as {
+        const res = await safeFetchJson<{
           worldDayCount?: number;
           offlineSummary?: string;
           awayTimeline?: AwayTimelineEvent[];
-        };
+        }>('/api/world/persistent');
+        if (!res.ok || !res.data || !alive) return;
+        const data = res.data;
         if (data.worldDayCount || data.offlineSummary || data.awayTimeline?.length) {
           setWorldState((prev) => ({
             ...prev,
@@ -631,7 +615,7 @@ export default function App() {
 
     const saveTick = () => {
       const cur = worldStateRef.current;
-      void fetch('/api/world/persistent', {
+      void safeFetchJson('/api/world/persistent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,
@@ -744,6 +728,8 @@ export default function App() {
           cook_corner: 'cook',
           tv_nook: 'watch_tv',
           road: 'drive_car',
+          sky_tour: 'airplane_tour',
+          outer_space: 'space_galaxy',
         };
         const act = map[zone] || 'walk_together';
         engine.setActivityAndZone(act, zone);
@@ -1057,9 +1043,9 @@ export default function App() {
           ? s.customChoco?.voiceId || 'Puck'
           : s.customJaggu?.voiceId || 'Orus';
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 14000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 12000);
       try {
-        const ttsRes = await fetch('/api/tts', {
+        const ttsRes = await safeFetchJson<{ audioBase64?: string }>('/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
@@ -1076,12 +1062,10 @@ export default function App() {
         });
         if (ttsRes.status === 429) {
           ttsCooldownUntilRef.current = Date.now() + 3 * 60 * 1000;
-          setErrorBanner('AI voice daily limit reached — Motka & Motki will keep talking smoothly with subtitles.');
           return null;
         }
-        if (!ttsRes.ok) return null;
-        const data = (await ttsRes.json()) as { audioBase64?: string };
-        return data.audioBase64 || null;
+        if (!ttsRes.ok || !ttsRes.data) return null;
+        return ttsRes.data.audioBase64 || null;
       } catch {
         return null;
       } finally {
@@ -1185,7 +1169,7 @@ export default function App() {
           Math.max(0.1, (turn.speaker === 'npc' ? 0.95 : custom.voiceVolume ?? 1.0) * (voiceOsNow.voiceVolume ?? 0.95)),
         );
 
-        if (shouldSpeak()) {
+        if (worldStateRef.current.settings.voiceEnabled) {
           try {
             setIsSpeaking(true);
             voiceManagerRef.current?.setAgentSpeaking(true);
@@ -1205,15 +1189,9 @@ export default function App() {
             if (sequenceAbortRef.current === runId) setIsSpeaking(false);
           }
         } else {
-          voiceManagerRef.current?.setAgentSpeaking(true);
-          try {
-            audioRef.current?.playVoiceWav('', turn.speaker, speed, vol, turn.text, pitch);
-            await new Promise((r) =>
-              window.setTimeout(r, Math.min(3500, Math.max(1900, turn.text.length * 58))),
-            );
-          } finally {
-            voiceManagerRef.current?.setAgentSpeaking(false);
-          }
+          await new Promise((r) =>
+            window.setTimeout(r, Math.min(3500, Math.max(1900, turn.text.length * 58))),
+          );
         }
 
         if (sequenceAbortRef.current !== runId) return;
@@ -1267,27 +1245,23 @@ export default function App() {
           moodJaggu: speaker === 'jaggu' ? emotion : prev.moodJaggu,
         }));
         const audioBase64 = await fetchVoiceClip({ speaker, text, emotion, voiceMood: mood });
-        if (audioBase64) {
-          const custom =
-            speaker === 'motka'
-              ? worldStateRef.current.customMotka
-              : speaker === 'motki'
-              ? worldStateRef.current.customMotki
-              : speaker === 'choco'
-              ? worldStateRef.current.customChoco || worldStateRef.current.customMotka
-              : worldStateRef.current.customJaggu || worldStateRef.current.customMotka;
-          setIsSpeaking(true);
-          voiceManagerRef.current?.setAgentSpeaking(true);
-          await audioRef.current?.playVoiceWav(
-            audioBase64,
-            speaker,
-            custom.voiceRate,
-            custom.voiceVolume ?? 1.0,
-            text,
-          );
-        } else {
-          setErrorBanner('Could not synthesize voice preview right now.');
-        }
+        const custom =
+          speaker === 'motka'
+            ? worldStateRef.current.customMotka
+            : speaker === 'motki'
+            ? worldStateRef.current.customMotki
+            : speaker === 'choco'
+            ? worldStateRef.current.customChoco || worldStateRef.current.customMotka
+            : worldStateRef.current.customJaggu || worldStateRef.current.customMotka;
+        setIsSpeaking(true);
+        voiceManagerRef.current?.setAgentSpeaking(true);
+        await audioRef.current?.playVoiceWav(
+          audioBase64 || '',
+          speaker,
+          custom.voiceRate,
+          custom.voiceVolume ?? 1.0,
+          text,
+        );
       } finally {
         voiceManagerRef.current?.setAgentSpeaking(false);
         setIsSpeaking(false);
@@ -1316,6 +1290,10 @@ export default function App() {
         const s = worldStateRef.current;
 
         const pickFallbackScript = () => {
+          if (forcedActivity) {
+            const matched = OFFLINE_SCRIPTS.find((sc) => sc.activity === forcedActivity);
+            if (matched) return matched;
+          }
           let idx = Math.floor(Math.random() * OFFLINE_SCRIPTS.length);
           if (OFFLINE_SCRIPTS.length > 1 && idx === lastOfflineIdxRef.current) {
             idx = (idx + 1) % OFFLINE_SCRIPTS.length;
@@ -1355,7 +1333,7 @@ export default function App() {
           act?: ActivityId,
         ): Promise<AutonomousResponse | null> => {
           const cur = worldStateRef.current;
-          const res = await fetch('/api/chat/autonomous', {
+          const res = await safeFetchJson<AutonomousResponse>('/api/chat/autonomous', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1393,8 +1371,8 @@ export default function App() {
               playerProfile: cur.playerProfile,
             }),
           });
-          if (!res.ok) return null;
-          return (await res.json()) as AutonomousResponse;
+          if (!res.ok || !res.data) return null;
+          return res.data;
         };
 
         // Offline-only graceful simulation
@@ -1520,7 +1498,17 @@ export default function App() {
 
         await playTurnSequence(data.turns, data.category);
       } catch {
-        setErrorBanner('Network glitch — continuing smooth conversation.');
+        // Seamless local story fallback without network error banners
+        try {
+          const nextIdx = (lastOfflineIdxRef.current + 1) % OFFLINE_SCRIPTS.length;
+          lastOfflineIdxRef.current = nextIdx;
+          const fallback =
+            (forcedActivity && OFFLINE_SCRIPTS.find((sc) => sc.activity === forcedActivity)) ||
+            OFFLINE_SCRIPTS[nextIdx];
+          await playTurnSequence(fallback.turns, forcedCategory || fallback.category);
+        } catch {
+          // Ignore nested abort
+        }
       } finally {
         busyRef.current = false;
         if (mountedRef.current) setIsThinking(false);
@@ -2296,7 +2284,7 @@ export default function App() {
           executeDeviceAction: (deviceAction) => {
             const res = executeSafeDeviceAction(deviceAction);
             if (!res.executed) {
-              setErrorBanner(res.message);
+              setVoiceActionFeedback(res.message);
             }
             return res;
           },
@@ -2341,6 +2329,54 @@ export default function App() {
                   motkiZone: 'amusement_park',
                 },
                 { zoneVisited: 'amusement_park', activityStarted: 'mela_ride' },
+              ),
+            );
+          },
+          triggerAirplaneTour: (target?: FlightTargetId) => {
+            if (screenRef.current === 'title') {
+              engineRef.current?.setTitleMode(false);
+              setScreen('playing');
+            }
+            voiceOverrideUntilRef.current = Date.now() + 65_000;
+            manualHoldRef.current = false;
+            setExploreActive(false);
+            audioRef.current?.playSfx('chime');
+            engineRef.current?.triggerAirplaneTour(target);
+            setActiveCameraMode('airplane_cam');
+            setWorldState((prev) =>
+              applyProgressUpdate(
+                {
+                  ...prev,
+                  activeActivity: 'airplane_tour',
+                  activeZone: 'sky_tour',
+                  motkaZone: 'sky_tour',
+                  motkiZone: 'sky_tour',
+                },
+                { zoneVisited: 'sky_tour', activityStarted: 'airplane_tour' },
+              ),
+            );
+          },
+          triggerSpaceGalaxy: (target?: FlightTargetId) => {
+            if (screenRef.current === 'title') {
+              engineRef.current?.setTitleMode(false);
+              setScreen('playing');
+            }
+            voiceOverrideUntilRef.current = Date.now() + 75_000;
+            manualHoldRef.current = false;
+            setExploreActive(false);
+            audioRef.current?.playSfx('chime');
+            engineRef.current?.triggerSpaceGalaxy(target);
+            setActiveCameraMode('space_cam');
+            setWorldState((prev) =>
+              applyProgressUpdate(
+                {
+                  ...prev,
+                  activeActivity: 'space_galaxy',
+                  activeZone: 'outer_space',
+                  motkaZone: 'outer_space',
+                  motkiZone: 'outer_space',
+                },
+                { zoneVisited: 'outer_space', activityStarted: 'space_galaxy' },
               ),
             );
           },
@@ -2431,10 +2467,18 @@ export default function App() {
             { playerChatted: true },
           );
         });
-      } catch (err) {
-        setErrorBanner(
-          err instanceof Error ? err.message : 'Could not process voice command right now.',
-        );
+      } catch {
+        const s = worldStateRef.current;
+        const offlineRes = parseOfflineVoiceCommand(msg, {
+          routines: s.voiceRoutines || [],
+          customCommands: s.customVoiceCommands || [],
+          nameMotka: s.customMotka.name,
+          nameMotki: s.customMotki.name,
+          nameChoco: s.customChoco?.name || 'चोको',
+          nameJaggu: s.customJaggu?.name || 'जग्गू',
+          speakerName: 'Boss',
+        });
+        await playTurnSequence(offlineRes.responseTurns);
       } finally {
         if (mountedRef.current) setIsThinking(false);
       }
@@ -2468,201 +2512,53 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [micConsentOpen, smartTvState.open, voiceDrawerOpen, activeNpc, v4Drawer, drawer, menuOpen]);
 
-  // Keep fullscreen state synced with browser & phone rotation
+  // Automatic silent fullscreen landscape + global audio unlock on first interaction
   useEffect(() => {
-    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', syncFs);
-    return () => document.removeEventListener('fullscreenchange', syncFs);
-  }, []);
+    const orient = (window.screen?.orientation ?? undefined) as
+      | (ScreenOrientation & { lock?: (o: string) => Promise<void> })
+      | undefined;
+    void orient?.lock?.('landscape').catch(() => {});
 
-  // Reflow WebGL canvas & HUD smoothly when toggling Virtual Phone frame or orientation
-  useEffect(() => {
-    const tid = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 90);
-    return () => window.clearTimeout(tid);
-  }, [virtualPhone]);
-
-  const openVirtualApp = useCallback((app: VirtualPhoneAppId) => {
-    setVirtualPhoneRecentsOpen(false);
-    setVirtualPhoneApp(app);
-    if (app !== 'home') {
-      setVirtualPhoneRecentApps((prev) => [app, ...prev.filter((a) => a !== app)]);
-    }
-  }, []);
-
-  const handleVirtualPhoneHome = useCallback(() => {
-    setVirtualPhoneRecentsOpen(false);
-    setVirtualPhoneApp('home');
-  }, []);
-
-  const handleVirtualPhoneBack = useCallback(() => {
-    if (virtualPhoneActiveCall) {
-      setVirtualPhoneActiveCall(null);
-      return;
-    }
-    if (virtualPhoneRecentsOpen) {
-      setVirtualPhoneRecentsOpen(false);
-      return;
-    }
-    if (virtualPhoneApp !== 'game' && virtualPhoneApp !== 'home') {
-      setVirtualPhoneApp('home');
-      return;
-    }
-    if (virtualPhoneApp === 'home') {
-      setVirtualPhoneApp('game');
-      return;
-    }
-    if (micConsentOpen) setMicConsentOpen(false);
-    else if (smartTvState.open) setSmartTvState((prev) => ({ ...prev, open: false }));
-    else if (voiceDrawerOpen) setVoiceDrawerOpen(false);
-    else if (activeNpc) setActiveNpc(null);
-    else if (v4Drawer) setV4Drawer(null);
-    else if (drawer) setDrawer(null);
-    else if (menuOpen) setMenuOpen(false);
-    else if (screenRef.current === 'playing') setMenuOpen(true);
-  }, [
-    virtualPhoneActiveCall,
-    virtualPhoneRecentsOpen,
-    virtualPhoneApp,
-    micConsentOpen,
-    smartTvState.open,
-    voiceDrawerOpen,
-    activeNpc,
-    v4Drawer,
-    drawer,
-    menuOpen,
-  ]);
-
-  // Register Virtual Android OS bridge whenever Virtual Phone simulator is active
-  useEffect(() => {
-    if (virtualPhone === 'off') {
-      setVirtualPhoneBridge(null);
-      return;
-    }
-    setVirtualPhoneBridge({
-      openWhatsApp: () => {
-        openVirtualApp('whatsapp');
-        return true;
-      },
-      openUrl: (url) => {
-        setVirtualPhoneBrowserUrl(url);
-        openVirtualApp('chrome');
-        return true;
-      },
-      makeCall: (phoneNumber) => {
-        setVirtualPhoneActiveCall({
-          name: phoneNumber,
-          phone: phoneNumber,
-          startedAt: Date.now(),
-          status: 'ringing',
-        });
-        openVirtualApp('phone');
-        return true;
-      },
-      callContact: (contactName) => {
-        const q = contactName.trim().toLowerCase();
-        const matches = VIRTUAL_PHONE_CONTACTS.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            c.aliases.some((a) => a === q || a.includes(q) || q.includes(a)),
-        );
-        if (matches.length === 0) {
-          return JSON.stringify({
-            status: 'not_found',
-            message: `No contact named "${contactName}" found in Virtual Phone Contacts.`,
-          });
+    const onFirstTouch = () => {
+      audioRef.current?.unlock();
+      try {
+        if (!document.fullscreenElement) {
+          const el = document.documentElement as HTMLElement & {
+            webkitRequestFullscreen?: () => Promise<void> | void;
+          };
+          if (el.requestFullscreen) {
+            void el.requestFullscreen().catch(() => {});
+          } else if (el.webkitRequestFullscreen) {
+            el.webkitRequestFullscreen();
+          }
         }
-        if (matches.length > 1) {
-          return JSON.stringify({
-            status: 'ambiguous',
-            matches: matches.map((m) => ({ name: m.name, phone: m.phone })),
-            message: `Found ${matches.length} contacts matching "${contactName}" (${matches.map((m) => m.name).join(', ')}). Which one should I call?`,
-          });
-        }
-        const match = matches[0];
-        setVirtualPhoneActiveCall({
-          name: match.name,
-          phone: match.phone,
-          startedAt: Date.now(),
-          status: 'ringing',
-        });
-        openVirtualApp('phone');
-        return JSON.stringify({
-          status: 'ok',
-          message: `Calling ${match.name} (${match.phone}) on Virtual Phone.`,
-        });
-      },
-      openApp: (appName) => {
-        const key = appName.trim().toLowerCase();
-        if (key.includes('whatsapp')) openVirtualApp('whatsapp');
-        else if (key.includes('youtube')) openVirtualApp('youtube');
-        else if (key.includes('chrome') || key.includes('browser') || key.includes('google'))
-          openVirtualApp('chrome');
-        else if (key.includes('map')) openVirtualApp('maps');
-        else if (key.includes('phone') || key.includes('dial')) openVirtualApp('phone');
-        else if (key.includes('contact')) openVirtualApp('contacts');
-        else if (key.includes('insta')) openVirtualApp('instagram');
-        else if (key.includes('spotify') || key.includes('music')) openVirtualApp('spotify');
-        else if (key.includes('gmail') || key.includes('mail')) openVirtualApp('gmail');
-        else if (key.includes('setting')) openVirtualApp('settings');
-        else if (key.includes('motka') || key.includes('game')) openVirtualApp('game');
-        else {
-          openVirtualApp('home');
-          return false;
-        }
-        return true;
-      },
-    });
-    return () => setVirtualPhoneBridge(null);
-  }, [virtualPhone, openVirtualApp]);
-
-  const toggleVirtualPhoneMode = useCallback(() => {
-    setVirtualPhone((prev) => {
-      const next = prev === 'off' ? 'portrait' : 'off';
-      if (next !== 'off') {
-        setVirtualPhoneApp('game');
-        setVirtualPhoneRecentsOpen(false);
-        setVirtualPhoneActiveCall(null);
-        setExploreActive(true);
-        engineRef.current?.setExploreMode(true);
-        setWorldState((ws) => ({
-          ...ws,
-          settings: { ...ws.settings, showTouchControls: true },
-        }));
-      } else {
-        setVirtualPhoneApp('game');
-        setVirtualPhoneRecentsOpen(false);
-        setVirtualPhoneActiveCall(null);
+        void orient?.lock?.('landscape').catch(() => {});
+      } catch {
+        // Ignore on unsupported browsers
       }
-      return next;
-    });
-  }, []);
-
-  const toggleFullscreenLandscape = useCallback(async () => {
-    try {
-      const orient = (window.screen?.orientation ?? undefined) as
-        | (ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void })
-        | undefined;
-      if (!document.fullscreenElement) {
-        const el = document.documentElement as HTMLElement & {
-          webkitRequestFullscreen?: () => Promise<void> | void;
-        };
-        if (el.requestFullscreen) await el.requestFullscreen();
-        else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
-        await orient?.lock?.('landscape').catch(() => {});
-      } else {
-        await document.exitFullscreen?.();
-        orient?.unlock?.();
-      }
-    } catch {
-      // Ignore unsupported fullscreen/orientation lock errors gracefully
-    } finally {
-      window.setTimeout(() => window.dispatchEvent(new Event('resize')), 140);
-    }
+    };
+    window.addEventListener('pointerdown', onFirstTouch, { once: true });
+    return () => window.removeEventListener('pointerdown', onFirstTouch);
   }, []);
 
   const handleStart = useCallback((mode: 'auto' | 'movie') => {
     audioRef.current?.unlock();
     audioRef.current?.playSfx('heart');
+    try {
+      const orient = (window.screen?.orientation ?? undefined) as
+        | (ScreenOrientation & { lock?: (o: string) => Promise<void> })
+        | undefined;
+      if (!document.fullscreenElement) {
+        const el = document.documentElement as HTMLElement & {
+          webkitRequestFullscreen?: () => Promise<void> | void;
+        };
+        if (el.requestFullscreen) void el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      }
+      void orient?.lock?.('landscape').catch(() => {});
+    } catch {
+      // Ignore silently on desktop browsers
+    }
     engineRef.current?.setTitleMode(false);
     engineRef.current?.setMovieMode(mode === 'movie');
     setGameMode(mode);
@@ -2874,8 +2770,23 @@ export default function App() {
   const handleTriggerActivity = useCallback(
     (activity: ActivityId) => {
       audioRef.current?.unlock();
+      if (activity === 'airplane_tour') {
+        setExploreActive(false);
+        engineRef.current?.triggerAirplaneTour();
+        setActiveCameraMode('airplane_cam');
+      } else if (activity === 'space_galaxy') {
+        setExploreActive(false);
+        engineRef.current?.triggerSpaceGalaxy();
+        setActiveCameraMode('space_cam');
+      } else if (activity === 'mela_ride') {
+        setExploreActive(false);
+        engineRef.current?.triggerMelaRide('all');
+        setActiveCameraMode('amusement_park');
+      } else {
+        const zone = ACTIVITY_META[activity].zone;
+        engineRef.current?.setActivityAndZone(activity, zone);
+      }
       const zone = ACTIVITY_META[activity].zone;
-      engineRef.current?.setActivityAndZone(activity, zone);
       if (activity === 'rain_fun') setWeather('light_rain');
       if (activity === 'photo_shoot') audioRef.current?.playSfx('photo');
       else audioRef.current?.playSfx('heart');
@@ -3016,7 +2927,7 @@ export default function App() {
   const handleGenerateSurprise = useCallback(async (): Promise<SurpriseEvent | null> => {
     try {
       const s = worldStateRef.current;
-      const res = await fetch('/api/ai/surprise', {
+      const res = await safeFetchJson<Omit<SurpriseEvent, 'id' | 'createdAt'>>('/api/ai/surprise', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -3026,8 +2937,18 @@ export default function App() {
           bondScore: s.bondScore,
         }),
       });
-      if (!res.ok) return null;
-      const data = (await res.json()) as Omit<SurpriseEvent, 'id' | 'createdAt'>;
+      const data: Omit<SurpriseEvent, 'id' | 'createdAt'> =
+        res.ok && res.data
+          ? res.data
+          : {
+              title: 'Skyline Meteor & Fair Surprise',
+              titleHi: 'आसमान और मेले का खास सरप्राइज',
+              description: 'Motka & Motki unlocked a special sky & festival celebration!',
+              zone: 'amusement_park',
+              activity: 'mela_ride',
+              rewardPts: 60,
+              kind: 'festival',
+            };
       const ev: SurpriseEvent = {
         ...data,
         id: `sur-${Date.now()}`,
@@ -3055,7 +2976,7 @@ export default function App() {
       try {
         const s = worldStateRef.current;
         const memories = dreamer === 'motka' ? s.memoriesMotka : s.memoriesMotki;
-        const res = await fetch('/api/ai/dream', {
+        const res = await safeFetchJson<Omit<DreamSequence, 'id' | 'createdAt'>>('/api/ai/dream', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -3064,8 +2985,17 @@ export default function App() {
             bondScore: s.bondScore,
           }),
         });
-        if (!res.ok) return null;
-        const data = (await res.json()) as Omit<DreamSequence, 'id' | 'createdAt'>;
+        const data: Omit<DreamSequence, 'id' | 'createdAt'> =
+          res.ok && res.data
+            ? res.data
+            : {
+                dreamer,
+                title: 'Rocket Journey Around Planet Earth',
+                narrative: 'Motka, Motki, Choco & Jaggu soared past Earth, Saturn rings, and twinkling galaxies together!',
+                mood: 'Excited',
+                sceneCue: 'outer_space',
+                inspiredBy: 'Galaxy Explorer',
+              };
         const dr: DreamSequence = {
           ...data,
           dreamer,
@@ -3247,75 +3177,6 @@ export default function App() {
 
   return (
     <div className="relative flex h-[100dvh] w-[100dvw] flex-col items-center justify-center overflow-hidden bg-[#1e1612]">
-      {virtualPhone !== 'off' && (
-        <div className="z-50 mb-2 flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#4a392f] bg-[#2a1e18]/95 px-3 py-1.5 text-[11px] font-semibold text-[#fff8f0] shadow-xl">
-          <span className="flex items-center gap-1.5 text-[#fbbf24]">
-            <Smartphone className="h-3.5 w-3.5" />
-            Virtual Android ({virtualPhone === 'portrait' ? '390×844' : '844×390'})
-          </span>
-          <button
-            type="button"
-            onClick={() => setVirtualPhone((p) => (p === 'portrait' ? 'landscape' : 'portrait'))}
-            className="flex cursor-pointer items-center gap-1 rounded-full bg-[#3f2e25] px-2.5 py-0.5 text-white hover:bg-[#543d31]"
-          >
-            <RotateCw className="h-3 w-3" />
-            Rotate
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              updateSettings({ showTouchControls: !(worldState.settings.showTouchControls ?? false) })
-            }
-            className="cursor-pointer rounded-full bg-[#3f2e25] px-2.5 py-0.5 text-white hover:bg-[#543d31]"
-          >
-            {worldState.settings.showTouchControls ? 'Touch Pad: ON' : 'Touch Pad: OFF'}
-          </button>
-          <button
-            type="button"
-            onClick={handleVirtualPhoneHome}
-            className="cursor-pointer rounded-full bg-[#3f2e25] px-2.5 py-0.5 text-white hover:bg-[#543d31]"
-          >
-            {virtualPhoneApp === 'home' ? 'On Home' : 'Phone Home'}
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleVirtualPhoneMode()}
-            className="flex cursor-pointer items-center gap-1 rounded-full bg-[#c8624d] px-2.5 py-0.5 text-white hover:bg-[#b55440]"
-          >
-            <X className="h-3 w-3" />
-            Exit Phone
-          </button>
-        </div>
-      )}
-
-      {/* Outer Phone Shell when testing in Virtual Phone, or Full Viewport normally */}
-      <div
-        className={
-          virtualPhone === 'off'
-            ? 'relative flex h-full w-full items-center justify-center overflow-hidden'
-            : 'relative flex flex-col items-center rounded-[34px] border-[6px] border-[#332a25] bg-[#0e0b0a] p-2 shadow-[0_24px_70px_rgba(0,0,0,0.8)]'
-        }
-      >
-        {virtualPhone !== 'off' && (
-          <div className="mb-1.5 flex w-full items-center justify-between px-4 text-[10px] font-semibold text-[#e7d4be]">
-            <span>9:41</span>
-            <span className="h-2.5 w-2.5 rounded-full bg-[#24201e] ring-1 ring-[#4a403b]" aria-hidden="true" />
-            <span>5G · 100%</span>
-          </div>
-        )}
-
-        {/* transform-gpu creates a fixed containing block so all fixed HUDs & modals render inside the Virtual Phone screen */}
-        <div
-          className={
-            virtualPhone === 'off'
-              ? 'relative flex h-full w-full items-center justify-center overflow-hidden'
-              : `relative flex transform-gpu items-center justify-center overflow-hidden rounded-[24px] bg-[#1e1612] ${
-                  virtualPhone === 'portrait'
-                    ? 'h-[min(800px,calc(100dvh-118px))] w-[min(390px,calc(100dvw-32px))]'
-                    : 'h-[min(390px,calc(100dvh-118px))] w-[min(844px,calc(100dvw-32px))]'
-                }`
-          }
-        >
       {/* Isolated WebGL canvas mount (fullscreen at 100% or cleanly framed at 70%-95%) */}
       <div
         className={`relative overflow-hidden transition-[width,height] duration-200 ${
@@ -3337,10 +3198,6 @@ export default function App() {
           onStart={handleStart}
           onOpenMenu={() => setMenuOpen(true)}
           offlineSummary={worldState.offlineSummary}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={() => void toggleFullscreenLandscape()}
-          virtualPhoneActive={virtualPhone !== 'off'}
-          onToggleVirtualPhone={toggleVirtualPhoneMode}
         />
       )}
 
@@ -3543,16 +3400,23 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setToolsMenuOpen(false);
-                          toggleVirtualPhoneMode();
+                          handleTriggerActivity('airplane_tour');
                         }}
-                        className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-2 font-semibold ${
-                          virtualPhone !== 'off'
-                            ? 'border-[#38bdf8] bg-[#0f293d] text-[#e0f2fe]'
-                            : 'border-[#ead7c3] bg-white hover:bg-[#f6e8da]'
-                        }`}
+                        className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#0284c7]/30 bg-[#e0f2fe] px-2.5 py-2 font-semibold text-[#0369a1] hover:bg-[#bae6fd]"
                       >
-                        <Smartphone className="h-3.5 w-3.5 text-[#c8624d]" />
-                        <span>{virtualPhone !== 'off' ? 'Exit Phone' : 'Virtual Phone'}</span>
+                        <Plane className="h-3.5 w-3.5 text-[#0284c7]" />
+                        <span>Airplane Tour</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setToolsMenuOpen(false);
+                          handleTriggerActivity('space_galaxy');
+                        }}
+                        className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#6366f1]/30 bg-[#eef2ff] px-2.5 py-2 font-semibold text-[#4338ca] hover:bg-[#e0e7ff]"
+                      >
+                        <Rocket className="h-3.5 w-3.5 text-[#4f46e5]" />
+                        <span>Space Rocket</span>
                       </button>
                       <button
                         type="button"
@@ -3617,7 +3481,7 @@ export default function App() {
                         className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#ead7c3] bg-white px-2.5 py-2 font-semibold hover:bg-[#f6e8da]"
                       >
                         <Video className="h-3.5 w-3.5 text-[#c8624d]" />
-                        <span>8 Cameras</span>
+                        <span>Cameras</span>
                       </button>
                       <button
                         type="button"
@@ -3639,14 +3503,6 @@ export default function App() {
                       >
                         <Film className="h-3.5 w-3.5" />
                         <span>{gameMode === 'movie' ? 'Movie On' : 'Movie Cam'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void toggleFullscreenLandscape()}
-                        className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#ead7c3] bg-white px-2.5 py-2 font-semibold hover:bg-[#f6e8da]"
-                      >
-                        {isFullscreen ? <Minimize2 className="h-3.5 w-3.5 text-[#c8624d]" /> : <Maximize2 className="h-3.5 w-3.5 text-[#c8624d]" />}
-                        <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
                       </button>
                       <button
                         type="button"
@@ -4201,6 +4057,32 @@ export default function App() {
 
                   <button
                     type="button"
+                    onClick={() => handleTriggerActivity('airplane_tour')}
+                    className={`flex cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      worldState.activeActivity === 'airplane_tour'
+                        ? 'bg-[#0284c7] text-white'
+                        : 'text-[#0369a1] hover:bg-[#e0f2fe]'
+                    }`}
+                  >
+                    <Plane className="h-3.5 w-3.5" />
+                    <span>Airplane</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerActivity('space_galaxy')}
+                    className={`flex cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      worldState.activeActivity === 'space_galaxy'
+                        ? 'bg-[#4f46e5] text-white'
+                        : 'text-[#4338ca] hover:bg-[#e0e7ff]'
+                    }`}
+                  >
+                    <Rocket className="h-3.5 w-3.5" />
+                    <span>Space</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => handleVisitZone('pond_pier', 'fishing', 'pond')}
                     className="flex cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-[#065f46] whitespace-nowrap hover:bg-[#d1fae5]"
                   >
@@ -4394,6 +4276,46 @@ export default function App() {
                 audioRef.current?.unlock();
                 if (active) audioRef.current?.playSfx('boost');
                 engineRef.current?.triggerNitro(active);
+              }}
+            />
+          )}
+
+          {/* Airplane & Space Rocket Interactive Pilot Control Panel */}
+          {(worldState.activeActivity === 'airplane_tour' ||
+            worldState.activeActivity === 'space_galaxy' ||
+            activeCameraMode === 'airplane_cam' ||
+            activeCameraMode === 'space_cam') && (
+            <FlightSpaceControls
+              mode={
+                worldState.activeActivity === 'space_galaxy' || activeCameraMode === 'space_cam'
+                  ? 'rocket'
+                  : 'airplane'
+              }
+              telemetry={hudTelemetry?.flight}
+              onControlInput={(patch) => engineRef.current?.setFlightControlInput(patch)}
+              onSelectTarget={(target) => {
+                audioRef.current?.playSfx('chime');
+                engineRef.current?.setFlightTarget(target);
+              }}
+              onToggleAutopilot={() => {
+                audioRef.current?.playSfx('chime');
+                engineRef.current?.toggleFlightAutopilot();
+              }}
+              onSwitchVehicle={(targetMode) => {
+                handleTriggerActivity(targetMode === 'rocket' ? 'space_galaxy' : 'airplane_tour');
+              }}
+              onExitFlight={() => {
+                setExploreActive(false);
+                setActiveCameraMode('cinematic');
+                engineRef.current?.setCameraPreset('cinematic');
+                engineRef.current?.setActivityAndZone('walk_together', 'meadow');
+                setWorldState((prev) => ({
+                  ...prev,
+                  activeActivity: 'walk_together',
+                  activeZone: 'meadow',
+                  motkaZone: 'meadow',
+                  motkiZone: 'meadow',
+                }));
               }}
             />
           )}
@@ -4833,85 +4755,7 @@ export default function App() {
         </div>
       )}
 
-      {virtualPhone !== 'off' && (
-        <VirtualPhoneOverlay
-          activeApp={virtualPhoneApp}
-          recentsOpen={virtualPhoneRecentsOpen}
-          recentApps={virtualPhoneRecentApps}
-          activeCall={virtualPhoneActiveCall}
-          browserUrl={virtualPhoneBrowserUrl}
-          youtubeQuery={virtualPhoneYoutubeQuery}
-          orientation={virtualPhone}
-          touchPadEnabled={Boolean(worldState.settings.showTouchControls)}
-          onSelectApp={openVirtualApp}
-          onCloseRecents={() => setVirtualPhoneRecentsOpen(false)}
-          onRemoveRecent={(appId) => {
-            setVirtualPhoneRecentApps((prev) => prev.filter((a) => a !== appId));
-            if (virtualPhoneApp === appId) setVirtualPhoneApp('home');
-          }}
-          onClearRecents={() => {
-            setVirtualPhoneRecentApps(['game']);
-            if (virtualPhoneApp !== 'game') setVirtualPhoneApp('home');
-          }}
-          onStartCall={(name, phone) =>
-            setVirtualPhoneActiveCall({
-              name,
-              phone,
-              startedAt: Date.now(),
-              status: 'ringing',
-            })
-          }
-          onEndCall={() => setVirtualPhoneActiveCall(null)}
-          onToggleOrientation={() =>
-            setVirtualPhone((p) => (p === 'portrait' ? 'landscape' : 'portrait'))
-          }
-          onToggleTouchPad={() =>
-            updateSettings({ showTouchControls: !(worldState.settings.showTouchControls ?? false) })
-          }
-          onExitPhone={toggleVirtualPhoneMode}
-          onUpdateBrowserUrl={setVirtualPhoneBrowserUrl}
-          onUpdateYoutubeQuery={setVirtualPhoneYoutubeQuery}
-        />
-      )}
-
       <OfflineIndicator />
-        </div>
-        {virtualPhone !== 'off' && (
-          <div className="mt-1.5 flex w-full max-w-[260px] items-center justify-around px-4 py-0.5 text-[#d6c2ad]">
-            <button
-              type="button"
-              onClick={handleVirtualPhoneBack}
-              aria-label="Virtual Phone Back"
-              title="Back"
-              className="flex h-7 w-12 cursor-pointer items-center justify-center rounded-full hover:bg-white/10 active:scale-90"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleVirtualPhoneHome}
-              aria-label="Virtual Phone Home"
-              title="Home"
-              className={`flex h-7 w-14 cursor-pointer items-center justify-center rounded-full transition-colors active:scale-90 ${
-                virtualPhoneApp === 'home' ? 'bg-white/15 text-white' : 'hover:bg-white/10'
-              }`}
-            >
-              <Circle className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setVirtualPhoneRecentsOpen((v) => !v)}
-              aria-label="Virtual Phone Recents"
-              title="Recent Apps"
-              className={`flex h-7 w-12 cursor-pointer items-center justify-center rounded-full transition-colors active:scale-90 ${
-                virtualPhoneRecentsOpen ? 'bg-white/15 text-white' : 'hover:bg-white/10'
-              }`}
-            >
-              <Square className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

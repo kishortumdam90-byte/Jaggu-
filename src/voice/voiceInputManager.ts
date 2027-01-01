@@ -1,4 +1,5 @@
 import type { VoiceListeningMode } from '../types/world';
+import { safeFetchJson } from '../services/apiBase';
 
 export type VoiceCaptureStage =
   | 'idle'
@@ -684,21 +685,35 @@ export class VoiceInputManager {
         this.emitStatus();
         try {
           const audioBase64 = await blobToBase64(blob);
-          const controller = new AbortController();
-          const tid = window.setTimeout(() => controller.abort(), 14_000);
-          const res = await fetch('/api/transcribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({ audioBase64, mimeType: effectiveMime }),
-          });
-          window.clearTimeout(tid);
-          const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
-          if (!res.ok) {
-            this.callbacks.onError?.(data.error || 'Voice transcription failed.');
+          const result = await safeFetchJson<{ text?: string; error?: string }>(
+            '/api/transcribe',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ audioBase64, mimeType: effectiveMime }),
+            },
+            14_000,
+          );
+          if (!result.ok || !result.data) {
+            const bridge = window.AndroidBridge || window.ChocoAndroidBridge;
+            if (!wasAutoVad && bridge?.startVoiceInput) {
+              window.__motkaNativeVoiceResult = (spoken: string) => {
+                const cleanNative = (spoken || '').trim();
+                if (cleanNative) this.callbacks.onTranscriptReady(cleanNative, 'speech_api');
+              };
+              const started = bridge.startVoiceInput(
+                this.languagePref === 'english' ? 'en-IN' : 'hi-IN',
+              );
+              if (started) return;
+            }
+            if (!wasAutoVad) {
+              this.callbacks.onError?.(
+                'Voice clear nahi sunai di — Mic dabakar paas se bolein ya neeche type karein.',
+              );
+            }
             return;
           }
-          const clean = (data.text || '').trim();
+          const clean = (result.data.text || '').trim();
           if (clean) {
             if (wasAutoVad) {
               this.handleRecognizedPhrase(clean, 'gemini_stt');
@@ -706,10 +721,10 @@ export class VoiceInputManager {
               this.callbacks.onTranscriptReady(clean, 'gemini_stt');
             }
           } else if (!wasAutoVad) {
-            this.callbacks.onError?.('Spoken words unclear — please speak a bit louder or closer.');
+            this.callbacks.onError?.('Awaaz thodi dheemi thi — kripya thoda zor se bolein.');
           }
         } catch {
-          this.callbacks.onError?.('Voice transcription timed out — please try speaking again.');
+          this.callbacks.onError?.('Voice samajhne me samay laga — kripya dobara koshish karein.');
         } finally {
           this.transcribing = false;
           this.emitStatus();
